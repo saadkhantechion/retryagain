@@ -3,7 +3,7 @@ WORKDIR /app
 ADD https://repo.maven.apache.org/maven2/org/scala-sbt/sbt-launch/1.10.7/sbt-launch-1.10.7.jar /sbt.jar
 COPY build.sbt .
 COPY project/build.properties project/
-COPY src src
-RUN java -jar /sbt.jar compile Test/compile
+COPY receiver/src receiver/src
+RUN java -jar /sbt.jar receiver/compile receiver/Test/compile
 ENTRYPOINT ["java","-jar","/sbt.jar"]
-CMD ["runMain Receiver"]
+CMD ["receiver/runMain Receiver"]

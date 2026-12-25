@@ -9,7 +9,7 @@ services:
       interval: 3s
       retries: 30
   api:
-    build: .
+    build: ./scala-services
     image: retryagain-dev:local
     environment:
       POSTGRES_PASSWORD: demo
@@ -20,6 +20,6 @@ services:
   acceptance:
     image: retryagain-dev:local
     profiles: [test]
-    command: ["Test / runMain io.cucumber.core.cli.Main --glue acceptance src/test/resources/acceptance"]
+    command: ["receiver/Test/runMain io.cucumber.core.cli.Main --glue acceptance classpath:acceptance"]
 volumes:
   data:

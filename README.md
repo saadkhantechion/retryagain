@@ -1,6 +1,22 @@
 # retryagain
 RetryAgain — Enterprise Transaction Recovery as a Service.  Failures are inevitable. Recovery should be automatic.
 
+## Repository layout
+
+- `cdk-prerequisite/` and `cdk-runtime/` reserve separate AWS CDK projects. Both are currently documentation only.
+- `scala-services/` owns the multi-project sbt build and Docker build context. The receiver module contains its Scala source, migrations and Cucumber scenarios.
+- Compose and integration checks run from the repository root.
+
+For local compilation on macOS, with SDKMAN initialized and a local `.sdkmanrc` at the repository root, run:
+
+```bash
+sdk env
+cd scala-services
+sbt receiver/compile receiver/Test/compile
+```
+
+The sbt launcher reads `scala-services/project/build.properties`. Docker uses its own JDK and launcher independently of SDKMAN.
+
 ## Local development on macOS
 
 With Docker Desktop running, run `bash scripts/check.sh` in the project root. This builds the Scala receiver, starts PostgreSQL and the API, and runs Cucumber against the local containers. Use `docker compose logs api` to diagnose startup issues and `docker compose down` to stop containers. PostgreSQL data persists.
