@@ -1,0 +1,7 @@
+**
+!src/
+!src/**
+!project/
+!project/build.properties
+!build.sbt
+!Dockerfile

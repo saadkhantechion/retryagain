@@ -1,0 +1,1 @@
+INSERT INTO policies VALUES ('BillingService','InvoiceGeneration',1,60);

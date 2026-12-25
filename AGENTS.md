@@ -1,0 +1,3 @@
+# RetryAgain
+Use Scala 3, functional DDD, immutable domain values and typed errors. Keep SQL, HTTP and ZIO effects outside pure business rules. Scope all transaction operations by service, group and UUID. Success is terminal. Never hold a connection during a callback or a sleep.
+Write Cucumber Scala scenarios first. Track each feature in docs/FEATURE_TRACKER.md. Mark complete only after acceptance tests pass. Keep released Flyway OSS migrations immutable. Test fresh installs and skipped releases. Review redistribution licenses. Preserve Docker Compose and customer-owned CDK deployment. No SaaS dependency. Discuss major design changes first.

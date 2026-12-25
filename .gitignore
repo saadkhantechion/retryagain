@@ -1,0 +1,6 @@
+target/
+.bsp/
+.metals/
+.idea/
+.DS_Store
+.env

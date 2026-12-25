@@ -1,0 +1,25 @@
+services:
+  db:
+    image: postgres:16
+    environment:
+      POSTGRES_PASSWORD: demo
+    volumes: ["data:/var/lib/postgresql/data"]
+    healthcheck:
+      test: ["CMD-SHELL","pg_isready -U postgres"]
+      interval: 3s
+      retries: 30
+  api:
+    build: .
+    image: retryagain-dev:local
+    environment:
+      POSTGRES_PASSWORD: demo
+    ports: ["127.0.0.1:8080:8080"]
+    depends_on:
+      db:
+        condition: service_healthy
+  acceptance:
+    image: retryagain-dev:local
+    profiles: [test]
+    command: ["Test / runMain io.cucumber.core.cli.Main --glue acceptance src/test/resources/acceptance"]
+volumes:
+  data:
