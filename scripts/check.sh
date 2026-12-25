@@ -2,7 +2,7 @@ set -eu
 cd "$(dirname "$0")/.."
 (
   cd scala-services
-  sbt ';Test/compile;receiver/Test/runMain retryagain.receiver.RegistryCheck;receiver/Docker/publishLocal'
+  sbt ';Test/compile;receiver/Test/runMain retryagain.receiver.RegistryCheckMain;migrator/Docker/publishLocal;receiver/Docker/publishLocal'
 )
 cd scala-services
 docker compose up -d api
@@ -13,5 +13,5 @@ for i in $(seq 1 90); do
   if [ -z "$(docker compose ps -q --status running api)" ]; then break; fi
   sleep 2
 done
-docker compose logs api
+docker compose logs migrator api
 exit 1

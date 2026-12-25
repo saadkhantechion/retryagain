@@ -2,13 +2,15 @@ package retryagain.common
 
 import cats.effect.IO
 import retryagain.api.ScopeName
-import retryagain.smithy.api.policy.*
 import retryagain.domain.Scope
+import retryagain.smithy.api.policy.*
+import scalikejdbc.*
+import smithy4s.Blob
+import smithy4s.Schema
+import smithy4s.json.Json
+
 import java.util.UUID
 import javax.sql.DataSource
-import scalikejdbc.*
-import smithy4s.{Blob, Schema}
-import smithy4s.json.Json
 
 trait PolicyRepositoryDefault extends PolicyRepository:
   lazy val dataSource: DataSource
@@ -18,32 +20,41 @@ trait PolicyRepositoryDefault extends PolicyRepository:
 
   private def firstDelay(value: PolicyDefinition): Int =
     value.retryInterval match
-      case RetryInterval.FixedCase(v) => v.intervalSeconds
+      case RetryInterval.FixedCase(v)   => v.intervalSeconds
       case RetryInterval.BackoffCase(v) => v.initialDelaySeconds
 
   def createPolicy(value: PolicyDefinition): IO[Option[PolicyResult]] = IO.blocking {
     val delay = firstDelay(value)
-    val json = Json.writeBlob(value.retryInterval).toUTF8String
+    val json  = Json.writeBlob(value.retryInterval).toUTF8String
     DB(dataSource.getConnection).localTx { implicit session =>
       sql"""insert into policies(service,grp,version,delay_seconds,callback_id,retry_count,retry_interval)
         values (${value.transactionServiceName.value},${value.transactionGroupName.value},1,$delay,
                 cast(${value.callbackId.toString} as uuid),${value.retryCount},cast($json as jsonb))
-        on conflict(service,grp) do update set callback_id=excluded.callback_id,
-          retry_count=excluded.retry_count,retry_interval=excluded.retry_interval,
-          delay_seconds=excluded.delay_seconds,version=policies.version+1
-        where policies.callback_id is null returning version"""
-        .map(row => PolicyResult(row.int("version"),value)).single.apply()
+        on conflict(service,grp) do nothing returning version"""
+        .map(row => PolicyResult(row.int("version"), value))
+        .single
+        .apply()
     }
   }
 
   def findPolicy(scope: Scope): IO[Option[PolicyResult]] = IO.blocking {
     DB(dataSource.getConnection).readOnly { implicit session =>
       sql"""select version,retry_count,retry_interval,callback_id from policies
-            where service=${scope.service} and grp=${scope.group} and callback_id is not null"""
-        .map(row => PolicyResult(row.int("version"), PolicyDefinition(
-          ScopeName(scope.service), ScopeName(scope.group), row.int("retry_count"),
-          decode[RetryInterval](row.string("retry_interval")), UUID.fromString(row.string("callback_id")))))
-        .single.apply()
+            where service=${scope.service} and grp=${scope.group}"""
+        .map(row =>
+          PolicyResult(
+            row.int("version"),
+            PolicyDefinition(
+              ScopeName(scope.service),
+              ScopeName(scope.group),
+              row.int("retry_count"),
+              decode[RetryInterval](row.string("retry_interval")),
+              UUID.fromString(row.string("callback_id"))
+            )
+          )
+        )
+        .single
+        .apply()
     }
   }
 
@@ -56,15 +67,16 @@ trait PolicyRepositoryDefault extends PolicyRepository:
               when (callback_id, retry_count, retry_interval) is distinct from
                    (cast(${value.callbackId.toString} as uuid), ${value.retryCount}, cast($json as jsonb))
               then version+1 else version end
-            where service=${scope.service} and grp=${scope.group} and callback_id is not null
+            where service=${scope.service} and grp=${scope.group}
             returning version"""
-        .map(row => PolicyResult(row.int("version"), value)).single.apply()
+        .map(row => PolicyResult(row.int("version"), value))
+        .single
+        .apply()
     }
   }
 
   def deletePolicy(scope: Scope): IO[Boolean] = IO.blocking {
     DB(dataSource.getConnection).localTx { implicit session =>
-      sql"""delete from policies where service=${scope.service} and grp=${scope.group}
-            and callback_id is not null""".update.apply() == 1
+      sql"""delete from policies where service=${scope.service} and grp=${scope.group}""".update.apply() == 1
     }
   }

@@ -2,9 +2,9 @@ package retryagain.common
 
 import cats.effect.IO
 import retryagain.api.ScopeName
-import retryagain.smithy.api.policy.*
 import retryagain.domain.Scope
 import retryagain.smithy.api.callback.CallbackNotFound
+import retryagain.smithy.api.policy.*
 
 trait PolicyServiceDefault extends PolicyService:
   lazy val repository: PolicyRepository
@@ -16,9 +16,10 @@ trait PolicyServiceDefault extends PolicyService:
       case RetryInterval.BackoffCase(v) =>
         v.initialDelaySeconds > 0 && v.multiplier > 1 && v.maxDelaySeconds >= v.initialDelaySeconds
     for
-      _ <- IO.raiseUnless(valid && definition.retryCount > 0 &&
-        !definition.transactionServiceName.value.isBlank && !definition.transactionGroupName.value.isBlank)(
-        InvalidConfiguration())
+      _ <- IO.raiseUnless(
+        valid && definition.retryCount > 0 &&
+          !definition.transactionServiceName.value.isBlank && !definition.transactionGroupName.value.isBlank
+      )(InvalidConfiguration())
       _ <- callbacks.getCallback(definition.callbackId)
     yield ()
 
@@ -31,8 +32,10 @@ trait PolicyServiceDefault extends PolicyService:
       .flatMap(IO.fromOption(_)(PolicyNotFound()))
 
   def updatePolicy(serviceName: ScopeName, groupName: ScopeName, definition: PolicyDefinition): IO[PolicyResult] =
-    IO.raiseUnless(serviceName == definition.transactionServiceName &&
-      groupName == definition.transactionGroupName)(InvalidConfiguration()) *>
+    IO.raiseUnless(
+      serviceName == definition.transactionServiceName &&
+        groupName == definition.transactionGroupName
+    )(InvalidConfiguration()) *>
       validate(definition) *>
       Storage(repository.updatePolicy(Scope(serviceName.value, groupName.value), definition), CallbackNotFound())
         .flatMap(IO.fromOption(_)(PolicyNotFound()))

@@ -2,8 +2,8 @@ package retryagain.common
 
 import cats.effect.IO
 import retryagain.api.ScopeName
-import retryagain.smithy.api.policy.*
 import retryagain.domain.Scope
+import retryagain.smithy.api.policy.*
 
 trait PolicyRepository:
   def createPolicy(value: PolicyDefinition): IO[Option[PolicyResult]]

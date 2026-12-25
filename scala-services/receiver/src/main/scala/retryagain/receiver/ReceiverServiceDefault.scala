@@ -1,9 +1,12 @@
 package retryagain.receiver
 
-import cats.effect.{IO, IOLocal}
+import cats.effect.IO
+import cats.effect.IOLocal
 import retryagain.api.*
-import retryagain.contracts.{OriginalJson, TransactionContract}
-import retryagain.domain.{Receipt, Rejection}
+import retryagain.contracts.OriginalJson
+import retryagain.contracts.TransactionContract
+import retryagain.domain.Receipt
+import retryagain.domain.Rejection
 import retryagain.persistence.TransactionRepository
 
 trait ReceiverServiceDefault extends ReceiverService[IO]:
@@ -15,7 +18,7 @@ trait ReceiverServiceDefault extends ReceiverService[IO]:
   def submitTransaction(transaction: TransactionEnvelope): IO[SubmitTransactionOutput] =
     for
       original <- requestBody.get.flatMap(value => IO.fromOption(value)(InvalidMessage()))
-      command <- IO.fromEither(TransactionContract.submission(transaction, original))
+      command  <- IO.fromEither(TransactionContract.submission(transaction, original))
       result <- IO.blocking(repository.receive(command)).handleErrorWith { error =>
         IO.println(s"Transaction storage failed (${error.getClass.getName})") *> IO.raiseError(StorageFailure())
       }

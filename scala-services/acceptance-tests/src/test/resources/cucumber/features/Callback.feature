@@ -1,13 +1,13 @@
 Feature: The callback service feature
 
-  Scenario: As a user I would like to add http Callback
+  Scenario Outline: As a user I would like to add http Callback
     Given callback payload as
       """
       {
         "name": "BillingInvoiceCallback",
         "endpoint": {
           "http": {
-            "url": "https://billing.example.com/api/v1/invoices/retry"
+            "url": "<url>"
           }
         }
       }
@@ -23,4 +23,9 @@ Feature: The callback service feature
     Then Callback table has one record
     Then Callback table column "name" = "BillingInvoiceCallback"
     Then Callback table column "callback_type" = "http"
-    Then Callback table column "endpoint.http.url" = "https://billing.example.com/api/v1/invoices/retry"
+    Then Callback table column "endpoint.http.url" = "<url>"
+
+    Examples:
+      | url                                               |
+      | https://billing.example.com/api/v1/invoices/retry |
+      | http://orders.example.org:9090/retry?group=web    |

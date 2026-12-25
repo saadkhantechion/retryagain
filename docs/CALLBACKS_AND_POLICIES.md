@@ -12,7 +12,7 @@ A callback describes where to deliver a retry. The proposed Smithy model uses a 
 | Kinesis | AWS region, stream name or ARN, partition key strategy and optional role reference | Write a record to the stream |
 | Kafka | Cluster reference or bootstrap servers, topic, key strategy and security configuration reference | Publish a record to the topic |
 
-Keep credentials out of policies, execution messages and console responses. The existing HTTPS allowlist is provisional. Confirm transport, network and authentication rules for each destination before enabling delivery.
+Keep credentials out of policies, execution messages and console responses. Users supply the HTTP or HTTPS endpoint directly, including any port and query parameters. Confirm transport, network and authentication rules for each destination before enabling delivery.
 
 ## Retry policies
 
@@ -57,6 +57,6 @@ Example request bodies follow. Use the UUID returned by callback creation in the
 
 The initial HTTP destination supports url and optional authRef. Kinesis supports streamName, region and optional roleRef. Kafka supports clusterRef and topic. Credential resolution and delivery are future work. Management POST and PUT requests require Content-Type application/json; version=1.0. The local management profile exposes port 8081. Callback types are stored in lowercase.
 
-The optional demo policy starts unbound. It is available to the receiver and omitted from management lookup until explicitly bound. Creation may bind an unbound row once, incrementing its version. A second creation returns conflict. PUT takes the same full definition as POST. A policy must match the service and group in its path. Changing a policy increments its version. Replaying the same definition leaves the version unchanged. Historical snapshots remain open.
+Every policy requires an existing callback. Creating a second policy for the same service and group returns conflict. PUT takes the same full definition as POST. A policy must match the service and group in its path. Changing a policy increments its version. Replaying the same definition leaves the version unchanged. Historical snapshots remain open.
 
 DELETE returns 204 on success, 404 for a missing resource and 409 when a policy still references the callback or transactions still reference the policy.

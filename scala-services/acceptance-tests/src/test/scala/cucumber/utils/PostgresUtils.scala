@@ -1,5 +1,6 @@
 package cucumber.utils
 
+import com.typesafe.config.ConfigFactory
 import org.postgresql.ds.PGSimpleDataSource
 import scalikejdbc.*
 import smithy4s.Document
@@ -7,25 +8,43 @@ import smithy4s.Document.*
 import smithy4s.json.Json
 
 object PostgresUtils:
-  val jdbcUrl = sys.env.getOrElse("POSTGRES_URL", "jdbc:postgresql://127.0.0.1:5432/postgres")
-  val password = sys.env.getOrElse("POSTGRES_PASSWORD", "demo")
-
   lazy val dataSource: javax.sql.DataSource =
-    val ds = new PGSimpleDataSource()
-    ds.setURL(jdbcUrl)
-    ds.setUser("postgres")
-    ds.setPassword(password)
+    val database = ConfigFactory.load().getConfig("retryagain.ftests.database")
+    val ds       = new PGSimpleDataSource()
+    ds.setURL(database.getString("url"))
+    ds.setUser(database.getString("user"))
+    ds.setPassword(database.getString("password"))
     ds
+
+  private def requireTestDatabase()(implicit session: DBSession): Unit =
+    val database = sql"select current_database()".map(_.string(1)).single.apply().get
+    require(database == "retryagain_ftests", s"Refusing to reset database $database")
+
+  def resetSchema(): Unit =
+    DB(dataSource.getConnection).localTx { implicit session =>
+      requireTestDatabase()
+      sql"drop schema if exists public cascade".execute.apply()
+      sql"create schema public".execute.apply()
+      ()
+    }
 
   def migrate(): Unit =
     val migrator = new retryagain.migrator.FlywayMigrator:
       override lazy val source = PostgresUtils.dataSource
     migrator.migrate()
 
+  def truncateTables(): Unit =
+    DB(dataSource.getConnection).localTx { implicit session =>
+      requireTestDatabase()
+      sql"""truncate table public.retry_management, public.transactions,
+            public.policies, public.callbacks restart identity""".execute.apply()
+      ()
+    }
+
   private def table(name: String): SQLSyntax =
     val identifier = name.toLowerCase(java.util.Locale.ROOT) match
       case "callback" => "callbacks"
-      case other => other
+      case other      => other
     require(identifier.matches("[a-z_][a-z0-9_]*"), "Invalid table name")
     SQLSyntax.createUnsafely("public.\"" + identifier + "\"")
 
@@ -41,13 +60,13 @@ object PostgresUtils:
       require(rows.size == 1, s"Expected one row in $name, found ${rows.size} (limit 2)")
       Json.readDocument(rows.head) match
         case Right(DObject(fields)) => fields
-        case _ => throw new AssertionError(s"Cannot decode $name row")
+        case _                      => throw new AssertionError(s"Cannot decode $name row")
     }
 
   def field(row: Map[String, Document], path: String): Option[Document] =
     path.split("[.]", -1).foldLeft(Option[Document](DObject(row))) { (current, key) =>
       current.flatMap {
         case DObject(fields) => fields.get(key)
-        case _ => None
+        case _               => None
       }
     }

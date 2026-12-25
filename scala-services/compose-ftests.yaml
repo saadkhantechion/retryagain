@@ -3,6 +3,7 @@ services:
   db:
     image: postgres:16
     environment:
+      POSTGRES_DB: retryagain_ftests
       POSTGRES_PASSWORD: demo
     volumes: ["data:/var/lib/postgresql/data"]
     ports: ["127.0.0.1:${POSTGRES_PORT:-5432}:5432"]

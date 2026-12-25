@@ -1,9 +1,10 @@
 package retryagain.management
 
 import cats.effect.IO
-import java.util.UUID
-import retryagain.smithy.api.callback.*
 import retryagain.common.CallbackService
+import retryagain.smithy.api.callback.*
+
+import java.util.UUID
 
 trait CallbackApiDefault extends CallbackApi[IO]:
   lazy val service: CallbackService

@@ -1,6 +1,7 @@
 package retryagain.management
 
-import cats.effect.{IO, Resource}
+import cats.effect.IO
+import cats.effect.Resource
 import org.http4s.HttpRoutes
 import retryagain.common.*
 import retryagain.smithy.api.callback.CallbackApi

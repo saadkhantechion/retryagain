@@ -2,8 +2,8 @@ package retryagain.management
 
 import cats.effect.IO
 import retryagain.api.ScopeName
-import retryagain.smithy.api.policy.*
 import retryagain.common.PolicyService
+import retryagain.smithy.api.policy.*
 
 trait PolicyApiDefault extends PolicyApi[IO]:
   lazy val service: PolicyService

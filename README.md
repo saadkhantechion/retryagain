@@ -1,5 +1,6 @@
 # retryagain
-RetryAgain — Enterprise Transaction Recovery as a Service.  Failures are inevitable. Recovery should be automatic.
+RetryAgain — Enterprise Transaction Recovery as a Service.  
+`Failures are inevitable. Recovery should be automatic.`
 
 ## Repository layout
 
@@ -17,7 +18,7 @@ sbt Test/compile
 
 This task generates the Smithy4s sources and compiles all modules and tests. Cucumber runs under JUnit 4 on the host. Compose provides PostgreSQL. The When step creates the management registry and passes an http4s request built from the scenario directly to its routes.
 
-The sbt launcher reads `scala-services/project/build.properties`. The check script requires sbt and a local JDK. Both images run the packaged application on a Java 21 JRE.
+The sbt launcher reads `scala-services/project/build.properties`. The check script requires sbt and a local JDK. All three images run the packaged application on a Java 21 JRE.
 
 ## Scala modules
 
@@ -28,7 +29,7 @@ The sbt launcher reads `scala-services/project/build.properties`. The check scri
 | domain | Immutable scope, transaction key, commands, receipts and rejections |
 | common | Shared callback and policy service and repository traits with ScalikeJDBC implementations |
 | persistence | ScalikeJDBC transaction repository backed by PostgreSQL and HikariCP |
-| migrator | Flyway runner, single pre-release baseline and optional local demo policy |
+| migrator | Standalone Flyway job and schema-only pre-release baseline |
 | receiver | Cats Effect IOApp, Smithy4s http4s routes and Ember server |
 | messaging | Execution-reference JSON codec and Kafka publisher and consumer interfaces |
 | scheduler | Scheduling interface for scoped claims and outbox writes |
@@ -36,7 +37,7 @@ The sbt launcher reads `scala-services/project/build.properties`. The check scri
 | management | Callback and retry policy CRUD adapters (management profile), policy administration interface |
 | acceptance-tests | Cucumber scenarios and step definitions, with sbt project ID `acceptanceTests` |
 
-The receiver runs by default. It starts Flyway with the local demo fixture. The [callback](scala-services/smithydef/src/main/smithy/mgmt-api-callback.smithy) and [policy](scala-services/smithydef/src/main/smithy/mgmt-api-policy.smithy) contracts define [callback and policy operations](docs/CALLBACKS_AND_POLICIES.md). Management runs separately on localhost:8081 with the management Compose profile. It has no authentication. Use synthetic data only. No Kafka broker or callback delivery is needed for the current tests.
+The receiver runs by default. Flyway creates the schema without inserting data. The [callback](scala-services/smithydef/src/main/smithy/mgmt-api-callback.smithy) and [policy](scala-services/smithydef/src/main/smithy/mgmt-api-policy.smithy) contracts define [callback and policy operations](docs/CALLBACKS_AND_POLICIES.md). Management runs separately on localhost:8081 with the management Compose profile. It has no authentication. Use synthetic data only. No Kafka broker or callback delivery is needed for the current tests.
 
 ## Changing a contract
 
@@ -50,7 +51,20 @@ The generated `ReceiverService[IO]` is implemented by `ReceiverServiceDefault`. 
 
 Follow the [Scala Techion DI template](https://github.com/saadkhantechion/scala-techion/blob/main/di-template/README.md). Implementation traits declare lazy dependencies. `RegistryDefault` injects them using its self reference. Cats Effect Resource acquires and releases HikariCP and Ember. Keep resource acquisition out of lazy values and run blocking SQL through `IO.blocking`.
 
-From `scala-services/`, run `sbt 'receiver/Test/runMain retryagain.receiver.RegistryCheck'` to exercise the generated client and routes against a repository override. The [JUnit runner](scala-services/acceptance-tests/src/test/scala/cucumber/features/CucumberTestRunner.scala) selects the callback feature by default. Glue and resources live under `acceptance-tests/src/test`. The report is `scala-services/acceptance-tests/target/cucumber.html`.
+From `scala-services/`, run `sbt 'receiver/Test/runMain retryagain.receiver.RegistryCheckMain'` to exercise the generated client and routes against a repository override. The [JUnit runner](scala-services/acceptance-tests/src/test/scala/cucumber/features/CucumberTestRunner.scala) selects the callback feature by default. Glue and resources live under `acceptance-tests/src/test`. The report is `scala-services/acceptance-tests/target/cucumber.html`.
+
+## Scala configuration
+
+Typesafe Config loads each module’s `application.conf`. The receiver, migrator and management service use `src/main/resources`. Acceptance tests use `src/test/resources`. The keys are scoped under `retryagain.receiver`, `retryagain.migrator`, `retryagain.management` and `retryagain.ftests` so test defaults stay isolated.
+
+Define defaults in HOCON and place optional overrides such as `url = ${?POSTGRES_URL}` after the default. Set environment variables on the process or container that runs the JVM.
+
+| Variable | Default |
+| --- | --- |
+| POSTGRES_URL | Services use `jdbc:postgresql://db/postgres`. Tests use `jdbc:postgresql://127.0.0.1:5432/retryagain_ftests`. |
+| POSTGRES_USER | postgres |
+| POSTGRES_PASSWORD | Required for services. Tests default to demo. |
+| POSTGRES_POOL_SIZE | 8 for both services |
 
 ## Functional tests
 
@@ -58,39 +72,60 @@ From the project root with Docker running, use:
 
 ```bash
 sdk env
-cd scala-services
-./build.sh
+make ftest-up
+make ftest-run
+make ftest-down
 ```
 
-The script starts only PostgreSQL 16 via `compose-ftests.yaml`, waits for readiness and runs the JUnit CucumberTestRunner. JUnit applies Flyway. The test opens no management HTTP port. The build removes its own database, volume and network on exit, including on failure. Development data in `compose.yaml` is separate.
+Run `make help` to list commands. `make ftest-up` creates the retryagain_ftests database if it is missing from an existing volume. `make ftest-run` invokes the JUnit Cucumber runner directly through sbt. You can repeat it while PostgreSQL is running. Before each suite run, JUnit drops and recreates the public schema in `retryagain_ftests`, including removal of Flyway history, then applies V001. Keep only disposable test data in this database. The scenarios call management routes in memory. For a standalone run with automatic database setup and cleanup, use `./scala-services/build.sh`.
 
-For an IDE run, start `docker compose -f compose-ftests.yaml up -d --wait` from `scala-services/`, then launch CucumberTestRunner. Defaults are localhost:5432, database and user postgres, password demo. The one-record scenario expects an empty callbacks table. Use `docker compose -f compose-ftests.yaml down -v` to discard that manual test database when finished.
+For an IDE run, use `make ftest-up` from the project root, then launch CucumberTestRunner. Defaults are localhost:5432, database retryagain_ftests, user postgres, password demo. Before each scenario, the hook clears all four application tables and resets identity sequences while preserving Flyway history. Use `make ftest-down` to stop the local test stack and retain its volume.
+
+## Database migrations
+
+The migrator is a one-shot Cats Effect application. Compose waits for PostgreSQL health and a successful migrator exit before starting the receiver or management. A failed migration blocks startup. Both application images are independent of Flyway.
+
+Build the local migrator image and run it independently from the project root.
+
+```bash
+sdk env
+(cd scala-services && sbt migrator/Docker/publishLocal)
+make db-up
+make db-migrate
+make db-down
+```
+
+`db-migrate` also ensures PostgreSQL is ready. It uses the current local image, so rebuild after editing migration files. `db-down` stops just the development database and retains its volume. Use it after dependent services have stopped. The functional-test stack is separate.
+
+For an external database, supply POSTGRES_URL, POSTGRES_USER and POSTGRES_PASSWORD to the migrator process and run `sbt migrator/run` from `scala-services/`. Run it once per deployment and require exit code zero before launching applications. Local Compose uses the same demo credentials for each container. Deployments can provide separate credentials for schema changes and application queries.
 
 ## Pre-release database
 
-Keep all schema and optional demo SQL in `V001__registration.sql` until the first production release. Flyway supplies the includeDemo placeholder. The local receiver enables it. Freeze V001 at release and start subsequent changes at V002.
+Keep schema changes in `V001__registration.sql` until the first production release. Each functional test scenario creates its own data. Freeze V001 at release and start subsequent changes at V002.
 
-After a baseline change, old volumes can fail Flyway validation. Use a fresh Compose project to preserve prior data, for example `docker compose -p retryagain-baseline up -d api` after rebuilding the receiver image. Stop any other receiver on port 8080 first.
+After a baseline change, old volumes can fail Flyway validation. Use a fresh Compose project to preserve prior data, for example `docker compose -p retryagain-baseline up -d api` after rebuilding the migrator and receiver images. Stop any other receiver on port 8080 first.
 
 ## Callback service
 
 The callback build uses `management/Callback.feature`. It stores the callback without contacting the destination. The previous root command `bash scripts/check-callback.sh` delegates to `scala-services/build.sh`.
 
-For manual use from `scala-services/` after building, run `docker compose up -d --wait management` with a fresh Compose project. Set `CALLBACK_URLS` to a comma-separated list of approved HTTPS URLs. The default allows the billing example. Send `POST /management/callbacks` with `Content-Type: application/json; version=1.0` and `Accept: application/json`. Expect HTTP 201 with an ID and a callback object. Rebuild the receiver before using it with this revised V001.
+For manual use from `scala-services/` after building, run `docker compose up -d --wait management` with a fresh Compose project. Users supply an HTTP or HTTPS URL in each callback definition. Send `POST /management/callbacks` with `Content-Type: application/json; version=1.0` and `Accept: application/json`. Expect HTTP 201 with an ID and a callback object. Rebuild the receiver before using it with this revised V001.
 
 ## Local development on macOS
 
-With Docker running and your SDKMAN environment active, run `bash scripts/check.sh` from the project root. It compiles the modules, runs the registry check, builds the local receiver image with sbt-native-packager and checks receiver health after PostgreSQL starts. From `scala-services/`, use `docker compose logs api` to diagnose startup issues and `docker compose down` to stop containers. PostgreSQL data persists.
+With Docker running and your SDKMAN environment active, run `bash scripts/check.sh` from the project root. It compiles the modules, runs the registry check, builds the local migrator and receiver images with sbt-native-packager and checks receiver health after PostgreSQL starts. From `scala-services/`, use `docker compose logs api` to diagnose startup issues and `docker compose down` to stop containers. PostgreSQL data persists.
 
 To build just the images, run this from `scala-services/`. The `publishLocal` tasks only use the local Docker daemon.
 
 ```bash
-sbt ';receiver/Docker/publishLocal;management/Docker/publishLocal'
+sbt ';migrator/Docker/publishLocal;receiver/Docker/publishLocal;management/Docker/publishLocal'
 ```
 
-Local development only. Use synthetic payloads. The receiver has no authentication and uses a seeded policy. This milestone records retries but does not deliver callbacks. See [feature status](docs/FEATURE_TRACKER.md).
+Local development only. Use synthetic payloads. The receiver has no authentication. This milestone records retries but does not deliver callbacks. See [feature status](docs/FEATURE_TRACKER.md).
 
 ## Try a failure and acknowledgment
+
+First create a callback and a policy for `BillingService` and `InvoiceGeneration` through the [management API](docs/CALLBACKS_AND_POLICIES.md).
 
 ```bash
 for status in FAILED SUCCESS; do

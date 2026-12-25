@@ -19,7 +19,7 @@ CREATE TABLE policies (
   grp text NOT NULL,
   version int NOT NULL,
   delay_seconds int NOT NULL CHECK (delay_seconds > 0),
-  callback_id uuid REFERENCES callbacks(id) ON DELETE RESTRICT,
+  callback_id uuid NOT NULL REFERENCES callbacks(id) ON DELETE RESTRICT,
   retry_count integer NOT NULL CHECK (retry_count > 0),
   retry_interval jsonb NOT NULL,
   UNIQUE (service, grp),
@@ -60,8 +60,3 @@ CREATE TABLE retry_management (
   FOREIGN KEY (service, grp, id) REFERENCES transactions(service, grp, id)
 );
 CREATE INDEX pending_due ON retry_management(service,grp,due) WHERE state='PENDING';
-
--- Only seed the demo policy on a fresh local install.
-INSERT INTO policies(service, grp, version, delay_seconds, retry_count, retry_interval)
-SELECT 'BillingService', 'InvoiceGeneration', 1, 60, 1, '{"fixed":{"intervalSeconds":60}}'::jsonb
-WHERE '${includeDemo}' = 'true';

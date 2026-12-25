@@ -1,6 +1,7 @@
 package retryagain.receiver
 
-import cats.effect.{IO, Resource}
+import cats.effect.IO
+import cats.effect.Resource
 import org.http4s.HttpApp
 
 trait ReceiverHttp:

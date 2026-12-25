@@ -156,3 +156,7 @@ Replaced the JUnit HTTP server and network client with direct http4s route invoc
 ### MS03–04 · Shared callback and policy CRUD
 
 Split management Smithy contracts by entity. Management adapters delegate to common services and repositories. Compiled common, management and acceptance tests. A temporary direct-route PostgreSQL check passed all eight operations, repeated PUT, scope mismatch and callback deletion conflict. The existing JUnit callback feature passed via build.sh. Policy history remains pending.
+
+### MS03 · Standalone database migrations
+
+The migrator image runs Flyway once and exits. Receiver and management depend on successful completion in Compose. Verified fresh and repeat migration, rejection of an invalid checksum before either service started, successful application startup on a fresh volume, and the isolated JUnit callback suite. The future ECS deployment should run the job before rollout with separate migration credentials.

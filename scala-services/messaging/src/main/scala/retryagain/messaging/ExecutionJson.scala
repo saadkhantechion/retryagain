@@ -6,4 +6,4 @@ import smithy4s.json.Json
 
 object ExecutionJson:
   def encode(request: ExecutionRequest): Blob = Json.writeBlob(request)
-  def decode(body: Blob) = Json.read[ExecutionRequest](body)
+  def decode(body: Blob)                      = Json.read[ExecutionRequest](body)

@@ -1,8 +1,9 @@
 package retryagain.common
 
 import cats.effect.IO
-import java.util.UUID
 import retryagain.smithy.api.callback.*
+
+import java.util.UUID
 
 trait CallbackService:
   def createCallback(definition: CallbackDefinition): IO[CallbackResult]

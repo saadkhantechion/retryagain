@@ -19,6 +19,6 @@ trap 'exit 143' TERM
 
 "${compose[@]}" up -d --wait --wait-timeout 60
 db=$("${compose[@]}" port db 5432)
-export POSTGRES_URL="jdbc:postgresql://$db/postgres"
+export POSTGRES_URL="jdbc:postgresql://$db/retryagain_ftests"
 # Start a fresh sbt JVM to inherit the port assigned for this run.
 sbt --server 'acceptanceTests/testOnly cucumber.features.CucumberTestRunner'

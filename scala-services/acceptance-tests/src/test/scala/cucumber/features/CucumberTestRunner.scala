@@ -1,7 +1,8 @@
 package cucumber.features
 
 import cucumber.utils.PostgresUtils
-import io.cucumber.junit.{Cucumber, CucumberOptions}
+import io.cucumber.junit.Cucumber
+import io.cucumber.junit.CucumberOptions
 import org.junit.runner.RunWith
 
 @RunWith(classOf[Cucumber])
@@ -12,4 +13,6 @@ class CucumberTestRunner
 
 object CucumberTestRunner:
   @org.junit.BeforeClass
-  def migrateDatabase(): Unit = PostgresUtils.migrate()
+  def beforeAll(): Unit =
+    PostgresUtils.resetSchema()
+    PostgresUtils.migrate()

@@ -1,7 +1,9 @@
 package cucumber.features
 
-import io.cucumber.scala.{EN, ScalaDsl}
-import retryagain.api.{ExecutionRequest, ScopeName}
+import io.cucumber.scala.EN
+import io.cucumber.scala.ScalaDsl
+import retryagain.api.ExecutionRequest
+import retryagain.api.ScopeName
 import retryagain.messaging.ExecutionJson
 import smithy4s.Document.DObject
 import smithy4s.json.Json
@@ -19,13 +21,20 @@ class ExecutionSteps extends ScalaDsl with EN:
     recordVersion = 17L
   )
   private lazy val encoded = ExecutionJson.encode(request)
-  Given("a scoped execution request") { assert(encoded.size > 0) }
+  Given("a scoped execution request")(assert(encoded.size > 0))
   Then("its JSON round trip preserves both versions and contains no business payload") {
     assert(ExecutionJson.decode(encoded) == Right(request))
-    val expected = Set("executionUUID", "transactionUUID", "transactionServiceName",
-      "transactionGroupName", "retryPolicyUUID", "retryPolicyVersion", "recordVersion")
+    val expected = Set(
+      "executionUUID",
+      "transactionUUID",
+      "transactionServiceName",
+      "transactionGroupName",
+      "retryPolicyUUID",
+      "retryPolicyVersion",
+      "recordVersion"
+    )
     assert(Json.readDocument(encoded).exists {
       case DObject(fields) => fields.keySet == expected
-      case _ => false
+      case _               => false
     })
   }

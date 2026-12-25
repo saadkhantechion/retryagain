@@ -8,3 +8,5 @@ Use Cats Effect, FS2, http4s and Smithy4s. Use ScalikeJDBC for all application S
 Use concrete cats.effect.IO[A] signatures for effectful service interfaces and callbacks. Keep domain functions pure and specialize generated service traits with IO.
 Keep each handwritten service and repository interface trait and implementation trait in separate Scala files named after the trait.
 For each managed entity, define CRUD in mgmt-api-<entity>.smithy under retryagain.smithy.api.<entity>. Keep repository and service traits and their Default implementations in common. Management implements the generated API and delegates to the shared service.
+Load Scala runtime settings through Typesafe Config. Define defaults and environment substitutions in application.conf and avoid direct environment reads in Scala.
+Run Flyway as a standalone deployment job. Application services must not depend on migrator. The JUnit functional-test runner uses migrator directly after resetting its test schema.

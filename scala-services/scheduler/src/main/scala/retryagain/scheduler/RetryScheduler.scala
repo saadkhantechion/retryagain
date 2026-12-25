@@ -2,6 +2,7 @@ package retryagain.scheduler
 
 import cats.effect.IO
 import retryagain.domain.Scope
+
 import java.time.Instant
 
 trait RetryScheduler:

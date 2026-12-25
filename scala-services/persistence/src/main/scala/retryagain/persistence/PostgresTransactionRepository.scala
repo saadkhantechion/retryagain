@@ -1,9 +1,10 @@
 package retryagain.persistence
 
 import retryagain.domain.*
+import scalikejdbc.*
+
 import java.time.Instant
 import javax.sql.DataSource
-import scalikejdbc.*
 
 trait PostgresTransactionRepository extends TransactionRepository:
   lazy val dataSource: DataSource
@@ -11,7 +12,7 @@ trait PostgresTransactionRepository extends TransactionRepository:
   def receive(command: Submission): Either[Rejection, Receipt] =
     DB(dataSource.getConnection).localTx { implicit session =>
       command match
-        case Submission.Success(key, time) => resolve(key, time)
+        case Submission.Success(key, time)       => resolve(key, time)
         case Submission.Failure(key, time, json) => register(key, time, json)
     }
 
@@ -26,11 +27,10 @@ trait PostgresTransactionRepository extends TransactionRepository:
             where $scope and state<>'RESOLVED'""".update.apply()
       Right(Receipt.Resolved)
 
-  private def register(key: TransactionKey, time: Instant, json: String)(using DBSession)
-      : Either[Rejection, Receipt] =
+  private def register(key: TransactionKey, time: Instant, json: String)(using DBSession): Either[Rejection, Receipt] =
     val TransactionKey(Scope(service, group), id) = key
-    val uuid = sqls"cast(${id.toString} as uuid)"
-    val scope = sqls"service=$service and grp=$group"
+    val uuid                                      = sqls"cast(${id.toString} as uuid)"
+    val scope                                     = sqls"service=$service and grp=$group"
     val inserted = sql"""insert into transactions(service,grp,id,original,occurred_at,status)
       select service,grp,$uuid,cast($json as jsonb),$time,'FAILED' from policies
       where $scope on conflict do nothing""".update.apply()
@@ -43,7 +43,9 @@ trait PostgresTransactionRepository extends TransactionRepository:
     else
       sql"""select t.original=cast($json as jsonb) as identical,m.state from transactions t
         join retry_management m using(service,grp,id) where $scope and id=$uuid"""
-        .map(row => (row.boolean("identical"), row.string("state"))).single.apply() match
-          case None => Left(Rejection.UnknownPolicy)
-          case Some((false, _)) => Left(Rejection.Conflict)
-          case Some((true, state)) => Right(Receipt.Existing(state))
+        .map(row => (row.boolean("identical"), row.string("state")))
+        .single
+        .apply() match
+        case None                => Left(Rejection.UnknownPolicy)
+        case Some((false, _))    => Left(Rejection.Conflict)
+        case Some((true, state)) => Right(Receipt.Existing(state))
