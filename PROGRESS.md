@@ -4,7 +4,7 @@
 
 **Next action —** Decide how callback and policy changes affect scheduled retries before implementing version history. Only Callback.feature is enabled.
 
-[Feature tracker](docs/FEATURE_TRACKER.md) · [Local setup](README.md) · [Design notes](brainstorming.md) · [Shared design discussion](https://chatgpt.com/share/6b2e1a18-0d40-83ea-82a1-194566ac215e)
+[Feature tracker](docs/FEATURE_TRACKER.md) · [Local setup](README.md) · [Design notes](.tmp/brainstorming.md) · [Shared design discussion](https://chatgpt.com/share/6b2e1a18-0d40-83ea-82a1-194566ac215e)
 
 ## What we are building
 
@@ -14,7 +14,7 @@ We will use Scala 3, Cats Effect, FS2, Smithy4s, http4s, ScalikeJDBC, PostgreSQL
 
 ## Implementation layout
 
-Use [brainstorming.md](brainstorming.md) as the design reference. The final directory layout in those notes supersedes the earlier proposal for `modules/` and `infra/`. Keep SDKMAN configuration at the root and Compose files and build.sh under scala-services/.
+Use [brainstorming.md](.tmp/brainstorming.md) as the design reference. The final directory layout in those notes supersedes the earlier proposal for `modules/` and `infra/`. Keep SDKMAN configuration at the root and Compose files and build.sh under scala-services/.
 
 | Milestones | Where the work belongs |
 | --- | --- |
