@@ -38,3 +38,4 @@ lazy val acceptanceTests = project
 addCommandAlias("fmt", "; scalafixAll ; scalafmtAll ; scalafmtSbt")
 addCommandAlias("fmtc", "; scalafmtCheckAll ; scalafmtSbtCheck ; scalafixAll --check")
 addCommandAlias("ftest-all", "acceptanceTests/testOnly cucumber.features.CucumberTestRunner")
+addCommandAlias("ftest-coverage", "; clean ; coverage ; compile ; ftest-all ; coverageAggregate ; coverageOff")

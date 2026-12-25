@@ -11,7 +11,7 @@ import smithy4s.http4s.SimpleRestJsonBuilder
 
 import javax.sql.DataSource
 
-trait RegistryDefault extends Registry:
+trait ManagementRegistryDefault extends ManagementRegistry:
   self =>
   lazy val dataSource: DataSource
 

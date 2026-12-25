@@ -9,7 +9,7 @@ import retryagain.persistence.TransactionRepository
 
 import javax.sql.DataSource
 
-trait RegistryDefault extends Registry:
+trait ReceiverRegistryDefault extends ReceiverRegistry:
   self =>
   lazy val dataSource: DataSource
   lazy val requestBody: IOLocal[Option[OriginalJson]]

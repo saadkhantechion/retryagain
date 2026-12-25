@@ -11,7 +11,7 @@ import org.http4s.Method
 import org.http4s.Request
 import org.http4s.Uri
 import org.typelevel.ci.CIString
-import retryagain.management.RegistryDefault as RegistryServiceDefault
+import retryagain.management.ManagementRegistryDefault
 import smithy4s.Document.*
 import smithy4s.json.Json
 
@@ -42,7 +42,7 @@ class ManagementSteps extends ScalaDsl with EN:
     request.headers = request.headers.updated(key, value)
   }
   When("I invoke ManagementService Http Request") {
-    val registry = new RegistryServiceDefault:
+    val registry = new ManagementRegistryDefault:
       override lazy val dataSource = PostgresUtils.dataSource
 
     val req = Request[IO](

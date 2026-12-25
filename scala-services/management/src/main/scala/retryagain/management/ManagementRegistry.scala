@@ -7,7 +7,7 @@ import retryagain.common.*
 import retryagain.smithy.api.callback.CallbackApi
 import retryagain.smithy.api.policy.PolicyApi
 
-trait Registry:
+trait ManagementRegistry:
   lazy val callbackRepository: CallbackRepository
   lazy val policyRepository: PolicyRepository
   lazy val callbackService: CallbackService

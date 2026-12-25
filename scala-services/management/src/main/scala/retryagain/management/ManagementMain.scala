@@ -13,7 +13,7 @@ object ManagementMain extends IOApp.Simple:
     val server = for
       settings <- Resource.eval(IO.blocking(ConfigFactory.load().getConfig("retryagain.management")))
       pool     <- DatabasePool.resource(settings.getConfig("database"))
-      registry = new RegistryDefault:
+      registry = new ManagementRegistryDefault:
         override lazy val dataSource = pool
       routes <- registry.routes
       http <- EmberServerBuilder

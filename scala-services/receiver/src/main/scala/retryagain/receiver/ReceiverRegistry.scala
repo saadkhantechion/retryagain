@@ -4,7 +4,7 @@ import cats.effect.IO
 import retryagain.api.ReceiverService
 import retryagain.persistence.TransactionRepository
 
-trait Registry:
+trait ReceiverRegistry:
   lazy val repository: TransactionRepository
   lazy val service: ReceiverService[IO]
   lazy val http: ReceiverHttp

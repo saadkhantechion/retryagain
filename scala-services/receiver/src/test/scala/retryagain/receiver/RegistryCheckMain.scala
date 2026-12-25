@@ -28,7 +28,7 @@ object RegistryCheckMain extends IOApp.Simple:
       transactionPayload = Some(Document.obj())
     )
     IOLocal(Option.empty[OriginalJson]).flatMap { local =>
-      val registry = new RegistryDefault:
+      val registry = new ReceiverRegistryDefault:
         override lazy val dataSource: DataSource = sys.error("Unexpected database access")
         override lazy val requestBody            = local
         override lazy val repository: TransactionRepository = new TransactionRepository:

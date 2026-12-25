@@ -49,7 +49,7 @@ The generated `ReceiverService[IO]` is implemented by `ReceiverServiceDefault`. 
 
 ## Wiring and tests
 
-Follow the [Scala Techion DI template](https://github.com/saadkhantechion/scala-techion/blob/main/di-template/README.md). Implementation traits declare lazy dependencies. `RegistryDefault` injects them using its self reference. Cats Effect Resource acquires and releases HikariCP and Ember. Keep resource acquisition out of lazy values and run blocking SQL through `IO.blocking`.
+Follow the [Scala Techion DI template](https://github.com/saadkhantechion/scala-techion/blob/main/di-template/README.md). Implementation traits declare lazy dependencies. `ReceiverRegistryDefault` and `ManagementRegistryDefault` inject them using their self references. Cats Effect Resource acquires and releases HikariCP and Ember. Keep resource acquisition out of lazy values and run blocking SQL through `IO.blocking`.
 
 From `scala-services/`, run `sbt 'receiver/Test/runMain retryagain.receiver.RegistryCheckMain'` to exercise the generated client and routes against a repository override. The [JUnit runner](scala-services/acceptance-tests/src/test/scala/cucumber/features/CucumberTestRunner.scala) selects the callback feature by default. Glue and resources live under `acceptance-tests/src/test`. The report is `scala-services/acceptance-tests/target/cucumber.html`.
 
@@ -80,6 +80,12 @@ make ftest-down
 Run `make help` to list commands. `make ftest-up` creates the retryagain_ftests database if it is missing from an existing volume. `make ftest-run` invokes the JUnit Cucumber runner directly through sbt. You can repeat it while PostgreSQL is running. Before each suite run, JUnit drops and recreates the public schema in `retryagain_ftests`, including removal of Flyway history, then applies V001. Keep only disposable test data in this database. The scenarios call management routes in memory. For a standalone run with automatic database setup and cleanup, use `./scala-services/build.sh`.
 
 For an IDE run, use `make ftest-up` from the project root, then launch CucumberTestRunner. Defaults are localhost:5432, database retryagain_ftests, user postgres, password demo. Before each scenario, the hook clears all four application tables and resets identity sequences while preserving Flyway history. Use `make ftest-down` to stop the local test stack and retain its volume.
+
+### Functional-test coverage
+
+From the project root, run `make ftest-up`, then `make coverage`. On success, macOS opens the aggregate HTML report in your default browser. Run `make ftest-down` when finished.
+
+The alias cleans prior results, enables scoverage, compiles all modules, runs the JUnit Cucumber suite via `ftest-all`, writes an aggregate report and turns coverage off. The generated Smithy4s module is excluded. The console prints the HTML report path under `scala-services/target/out/jvm/scala-*/root/classes/scoverage-report/index.html`. In an interactive sbt shell, run `coverageOff` if an earlier step fails.
 
 ## Database migrations
 

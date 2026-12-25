@@ -1,7 +1,7 @@
 COMPOSE := docker compose -f scala-services/compose.yaml
 FTEST_COMPOSE := docker compose -f scala-services/compose-ftests.yaml
 
-.PHONY: help db-up db-migrate db-down ftest-up ftest-run ftest-down
+.PHONY: help db-up db-migrate db-down ftest-up ftest-run ftest-down coverage
 
 help: ## List available commands
 	@awk -F ':.*## ' '/^[a-zA-Z0-9_-]+:.*## / {printf "  make %-14s %s\n", $$1, $$2}' $(MAKEFILE_LIST)
@@ -14,6 +14,10 @@ ftest-up: ## Start PostgreSQL for local functional tests and wait for readiness
 
 ftest-run: ## Run the JUnit Cucumber suite against the running test database
 	cd scala-services && sbt --server 'acceptanceTests/testOnly cucumber.features.CucumberTestRunner'
+
+coverage: ## Run functional tests with coverage and open the aggregate HTML report
+	cd scala-services && sbt --server ftest-coverage
+	open scala-services/target/out/jvm/scala-*/root/classes/scoverage-report/index.html
 
 ftest-down: ## Stop the local test stack and keep its database volume
 	$(FTEST_COMPOSE) down
