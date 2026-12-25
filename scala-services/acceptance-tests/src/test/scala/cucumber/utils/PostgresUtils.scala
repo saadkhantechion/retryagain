@@ -1,12 +1,12 @@
-package acceptance
+package cucumber.utils
 
+import org.postgresql.ds.PGSimpleDataSource
 import scalikejdbc.*
 import smithy4s.Document
 import smithy4s.Document.*
 import smithy4s.json.Json
-import org.postgresql.ds.PGSimpleDataSource
 
-object Postgres:
+object PostgresUtils:
   val jdbcUrl = sys.env.getOrElse("POSTGRES_URL", "jdbc:postgresql://127.0.0.1:5432/postgres")
   val password = sys.env.getOrElse("POSTGRES_PASSWORD", "demo")
 
@@ -19,7 +19,7 @@ object Postgres:
 
   def migrate(): Unit =
     val migrator = new retryagain.migrator.FlywayMigrator:
-      override lazy val source = Postgres.dataSource
+      override lazy val source = PostgresUtils.dataSource
     migrator.migrate()
 
   private def table(name: String): SQLSyntax =

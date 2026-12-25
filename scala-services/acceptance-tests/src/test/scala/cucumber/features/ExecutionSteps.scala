@@ -1,11 +1,12 @@
-package acceptance
+package cucumber.features
 
 import io.cucumber.scala.{EN, ScalaDsl}
-import java.util.UUID
 import retryagain.api.{ExecutionRequest, ScopeName}
 import retryagain.messaging.ExecutionJson
 import smithy4s.Document.DObject
 import smithy4s.json.Json
+
+import java.util.UUID
 
 class ExecutionSteps extends ScalaDsl with EN:
   private lazy val request = ExecutionRequest(

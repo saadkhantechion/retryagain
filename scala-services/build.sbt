@@ -1,4 +1,4 @@
-ThisBuild / scalaVersion := "3.3.9"
+ThisBuild / scalaVersion := "3.10.1"
 
 lazy val root = project.in(file("."))
   .aggregate(smithydef, common, domain, contracts, persistence, migrator, receiver,
@@ -19,4 +19,4 @@ lazy val management = project.dependsOn(common, migrator)
 lazy val acceptanceTests = project.in(file("acceptance-tests")).dependsOn(messaging % "test->compile", management % "test->compile")
 
 
-addCommandAlias("ftest-all","acceptanceTests/testOnly ")
+addCommandAlias("ftest-all","acceptanceTests/testOnly cucumber.features.CucumberTestRunner")

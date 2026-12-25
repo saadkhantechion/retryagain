@@ -1,6 +1,7 @@
-package acceptance
+package cucumber.features
 
 import io.cucumber.scala.{EN, ScalaDsl}
+
 import java.net.URI
 import java.net.http.{HttpClient, HttpRequest, HttpResponse}
 import java.time.{Duration, Instant}

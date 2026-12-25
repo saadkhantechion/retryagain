@@ -1,14 +1,16 @@
-package acceptance
+package cucumber.features
 
-import io.cucumber.scala.{EN, ScalaDsl}
-import java.net.URI
 import cats.effect.IO
 import cats.effect.unsafe.implicits.global
+import cucumber.utils.PostgresUtils
+import io.cucumber.scala.{EN, ScalaDsl}
 import org.http4s.{Header, Method, Request, Uri}
 import org.typelevel.ci.CIString
-import retryagain.management.{RegistryDefault as RegistryServiceDefault}
+import retryagain.management.RegistryDefault as RegistryServiceDefault
 import smithy4s.Document.*
 import smithy4s.json.Json
+
+import java.net.URI
 
 class ManagementSteps extends ScalaDsl with EN:
   // Cucumber creates a new glue instance for each scenario.
@@ -33,7 +35,7 @@ class ManagementSteps extends ScalaDsl with EN:
   }
   When("I invoke ManagementService Http Request") {
     val registry = new RegistryServiceDefault:
-      override lazy val dataSource = Postgres.dataSource
+      override lazy val dataSource = PostgresUtils.dataSource
       override lazy val allowedCallbacks = Set(URI.create("https://billing.example.com/api/v1/invoices/retry"))
 
     val req = Request[IO](
@@ -65,11 +67,11 @@ class ManagementSteps extends ScalaDsl with EN:
     assert(fields.get(key).exists(_ != DNull), s"Missing or null response field $key")
   }
   Then("{word} table has one record") { (table: String) =>
-    val count = Postgres.count(table)
+    val count = PostgresUtils.count(table)
     assert(count == 1L, s"Expected one row in $table, found $count")
   }
   Then("{word} table column {string} = {string}") { (table: String, column: String, expected: String) =>
-    val actual = Postgres.field(Postgres.record(table), column).map {
+    val actual = PostgresUtils  .field(PostgresUtils.record(table), column).map {
       case DString(value) => value
       case value => Json.writeDocumentAsBlob(value).toUTF8String
     }
