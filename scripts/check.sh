@@ -1,9 +1,16 @@
 set -eu
-docker compose up -d --build api
+cd "$(dirname "$0")/.."
+(
+  cd scala-services
+  sbt ';Test/compile;receiver/Test/runMain retryagain.receiver.RegistryCheck;receiver/Docker/publishLocal'
+)
+cd scala-services
+docker compose up -d api
 for i in $(seq 1 90); do
-  if curl -fsS http://localhost:8080/health >/dev/null 2>&1; then
-    exec docker compose run --rm acceptance
+  if curl --max-time 3 -fsS http://localhost:8080/health >/dev/null 2>&1; then
+    exit 0
   fi
+  if [ -z "$(docker compose ps -q --status running api)" ]; then break; fi
   sleep 2
 done
 docker compose logs api

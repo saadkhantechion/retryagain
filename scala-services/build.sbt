@@ -1,17 +1,22 @@
-ThisBuild / scalaVersion := "3.3.5"
+ThisBuild / scalaVersion := "3.3.9"
 
-lazy val root = project.in(file(".")).aggregate(receiver).settings(publish / skip := true)
+lazy val root = project.in(file("."))
+  .aggregate(smithydef, common, domain, contracts, persistence, migrator, receiver,
+    messaging, scheduler, executor, management, acceptanceTests)
+  .settings(publish / skip := true)
 
-lazy val receiver = project.in(file("receiver")).settings(
-  libraryDependencies ++= Seq(
-    "dev.zio" %% "zio" % "2.1.14",
-    "dev.zio" %% "zio-json" % "0.7.3",
-    "org.postgresql" % "postgresql" % "42.7.5",
-    "com.zaxxer" % "HikariCP" % "5.1.0",
-    "org.flywaydb" % "flyway-core" % "10.20.1",
-    "org.flywaydb" % "flyway-database-postgresql" % "10.20.1",
-    ("io.cucumber" %% "cucumber-scala" % "8.20.0" % Test).cross(CrossVersion.for3Use2_13)
-  ),
-  Test / run / fork := true,
-  Compile / run / fork := true
-)
+lazy val smithydef = project
+lazy val domain = project
+lazy val contracts = project.dependsOn(smithydef, domain)
+lazy val persistence = project.dependsOn(domain, contracts)
+lazy val migrator = project
+lazy val receiver = project.dependsOn(contracts, persistence, migrator)
+lazy val messaging = project.dependsOn(contracts)
+lazy val scheduler = project.dependsOn(persistence, messaging)
+lazy val executor = project.dependsOn(persistence, messaging)
+lazy val common = project.dependsOn(contracts)
+lazy val management = project.dependsOn(common, migrator)
+lazy val acceptanceTests = project.in(file("acceptance-tests")).dependsOn(messaging % "test->compile", management % "test->compile")
+
+
+addCommandAlias("ftest-all","acceptanceTests/testOnly ")

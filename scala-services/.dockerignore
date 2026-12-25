@@ -1,8 +1,0 @@
-**
-!receiver/
-!receiver/src/
-!receiver/src/**
-!project/
-!project/build.properties
-!build.sbt
-!Dockerfile
