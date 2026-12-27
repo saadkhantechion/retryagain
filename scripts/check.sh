@@ -5,6 +5,9 @@ cd "$(dirname "$0")/.."
   sbt ';Test/compile;receiver/Test/runMain retryagain.receiver.RegistryCheckMain;migrator/Docker/publishLocal;receiver/Docker/publishLocal'
 )
 cd scala-services
+if [ -z "${RETRYAGAIN_AUTH_PUBLIC_KEY:-}" ]; then
+  . ../scripts/demo-auth.sh
+fi
 docker compose up -d api
 for i in $(seq 1 90); do
   if curl --max-time 3 -fsS http://localhost:8080/health >/dev/null 2>&1; then

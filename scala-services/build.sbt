@@ -16,6 +16,7 @@ lazy val root = project
     scheduler,
     executor,
     management,
+    platform,
     acceptanceTests
   )
   .settings(publish / skip := true)
@@ -24,16 +25,26 @@ lazy val smithydef   = project
 lazy val domain      = project
 lazy val contracts   = project.dependsOn(smithydef, domain)
 lazy val persistence = project.dependsOn(domain, contracts)
-lazy val migrator    = project
-lazy val receiver    = project.dependsOn(common, persistence)
+lazy val migrator    = project.dependsOn(domain)
+lazy val receiver    = project.dependsOn(common % "compile->compile;test->test")
 lazy val messaging   = project.dependsOn(contracts)
-lazy val scheduler   = project.dependsOn(persistence, messaging)
-lazy val executor    = project.dependsOn(persistence, messaging)
+lazy val scheduler   = project.dependsOn(common, messaging)
+lazy val executor    = project.dependsOn(common, messaging)
 lazy val common      = project.dependsOn(contracts)
+lazy val platform = project.dependsOn(common)
 lazy val management  = project.dependsOn(common)
 lazy val acceptanceTests = project
   .in(file("acceptance-tests"))
-  .dependsOn(migrator % "test->compile", messaging % "test->compile", management % "test->compile")
+  .dependsOn(
+    common     % "test->test",
+    migrator   % "test->compile",
+    messaging  % "test->compile",
+    executor   % "test->compile",
+    platform % "test->compile",
+    management % "test->compile",
+    receiver   % "test->compile",
+    scheduler  % "test->compile"
+  )
 
 addCommandAlias("fmt", "; scalafixAll ; scalafmtAll ; scalafmtSbt")
 addCommandAlias("fmtc", "; scalafmtCheckAll ; scalafmtSbtCheck ; scalafixAll --check")

@@ -1,5 +1,6 @@
 package cucumber.features
 
+import cucumber.state.ScenarioState.current
 import io.cucumber.scala.EN
 import io.cucumber.scala.ScalaDsl
 
@@ -8,23 +9,21 @@ import java.net.http.HttpClient
 import java.net.http.HttpRequest
 import java.net.http.HttpResponse
 import java.time.Duration
-import java.time.Instant
-import java.util.UUID
 
 class Steps extends ScalaDsl with EN:
   private val client  = HttpClient.newHttpClient()
-  private val id      = UUID.randomUUID().toString
-  private val time    = Instant.now().toString
+  private def id      = current.transactionId
+  private def time    = current.transactionTimestamp
   private val payload = ""","transactionPayload":{"amount":10}"""
-  private val message =
+  private def message =
     s"""{"contractVersion":"1.0","transactionServiceName":"BillingService","transactionGroupName":"InvoiceGeneration","transactionUUID":"$id","transactionTimestamp":"$time","transactionStatus":"FAILED"$payload}"""
-  private val success = message.replace("FAILED", "SUCCESS")
+  private def success = message.replace("FAILED", "SUCCESS")
 
   private def expect(body: String, code: Int, text: String): Unit =
     val req = HttpRequest
-      .newBuilder(URI.create("http://127.0.0.1:8080/v1/transactions"))
+      .newBuilder(URI.create("http://127.0.0.1:8080/transactions"))
       .timeout(Duration.ofSeconds(15))
-      .header("Content-Type", "application/json")
+      .header("Content-Type", "application/json; version=1.0")
       .POST(HttpRequest.BodyPublishers.ofString(body))
       .build()
     val res = client.send(req, HttpResponse.BodyHandlers.ofString())

@@ -15,6 +15,9 @@ trait CallbackApiDefault extends CallbackApi[IO]:
   def getCallback(id: UUID): IO[CallbackResult] =
     service.getCallback(id)
 
+  def listCallbacks(): IO[ListCallbacksResult] =
+    service.listCallbacks().map(ListCallbacksResult(_))
+
   def updateCallback(id: UUID, definition: CallbackDefinition): IO[CallbackResult] =
     service.updateCallback(id, definition)
 

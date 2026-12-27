@@ -5,3 +5,8 @@ libraryDependencies ++= Seq(
   "org.postgresql"   % "postgresql"  % "42.7.5",
   "org.scalikejdbc" %% "scalikejdbc" % "4.3.5"
 )
+
+libraryDependencies ++= Seq(
+  "com.nimbusds" % "nimbus-jose-jwt" % "10.5",
+  "org.http4s"  %% "http4s-core"     % "0.23.39"
+)

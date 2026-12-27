@@ -16,9 +16,11 @@ object ReceiverMain extends IOApp.Simple:
       settings <- Resource.eval(IO.blocking(ConfigFactory.load().getConfig("retryagain.receiver")))
       pool     <- DatabasePool.resource(settings.getConfig("database"))
       body     <- Resource.eval(IOLocal(Option.empty[OriginalJson]))
+      scope    <- Resource.eval(retryagain.common.RequestTenant.create)
       registry = new ReceiverRegistryDefault:
-        override lazy val dataSource  = pool
-        override lazy val requestBody = body
+        override lazy val requestTenant = scope
+        override lazy val dataSource    = pool
+        override lazy val requestBody   = body
       app <- registry.http.app
       server <- EmberServerBuilder
         .default[IO]

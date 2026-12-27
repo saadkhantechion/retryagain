@@ -1,11 +1,12 @@
 package retryagain.contracts
 
-import retryagain.api.*
 import retryagain.domain.*
+import retryagain.smithy.api.receiver.*
 import smithy4s.Document
 
 /** Keep the original JSON for JSONB equality, including any sender extensions. */
-final case class OriginalJson(value: String)
+final case class OriginalJson(value: String, authorizedService: String):
+  override def toString: String = "OriginalJson([redacted])"
 
 object TransactionContract:
   def submission(e: TransactionEnvelope, body: OriginalJson): Either[InvalidMessage, Submission] =

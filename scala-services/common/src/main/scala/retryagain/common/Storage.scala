@@ -1,7 +1,7 @@
 package retryagain.common
 
 import cats.effect.IO
-import retryagain.api.StorageFailure
+import retryagain.smithy.api.receiver.StorageFailure
 
 import java.sql.SQLException
 

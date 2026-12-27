@@ -1,9 +1,9 @@
 package retryagain.management
 
 import cats.effect.IO
-import retryagain.api.ScopeName
 import retryagain.common.PolicyService
 import retryagain.smithy.api.policy.*
+import retryagain.smithy.api.receiver.ScopeName
 
 trait PolicyApiDefault extends PolicyApi[IO]:
   lazy val service: PolicyService
@@ -13,6 +13,9 @@ trait PolicyApiDefault extends PolicyApi[IO]:
 
   def getPolicy(serviceName: ScopeName, groupName: ScopeName): IO[PolicyResult] =
     service.getPolicy(serviceName, groupName)
+
+  def listPolicies(): IO[ListPoliciesResult] =
+    service.listPolicies().map(ListPoliciesResult(_))
 
   def updatePolicy(serviceName: ScopeName, groupName: ScopeName, definition: PolicyDefinition): IO[PolicyResult] =
     service.updatePolicy(serviceName, groupName, definition)

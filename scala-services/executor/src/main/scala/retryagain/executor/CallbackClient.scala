@@ -1,7 +1,8 @@
 package retryagain.executor
 
 import cats.effect.IO
-import retryagain.domain.TransactionKey
+import retryagain.common.Delivery
+import retryagain.common.DeliveryResult
 
 trait CallbackClient:
-  def deliver(key: TransactionKey, payload: String): IO[Unit]
+  def deliver(delivery: Delivery): IO[DeliveryResult]

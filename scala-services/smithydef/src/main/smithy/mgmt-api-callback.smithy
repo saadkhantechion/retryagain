@@ -3,12 +3,13 @@ namespace retryagain.smithy.api.callback
 
 use alloy#simpleRestJson
 use alloy#UUID
-use retryagain.api#StorageFailure
+use retryagain.smithy.api.receiver#StorageFailure
 
 @simpleRestJson
+@httpBearerAuth
 service CallbackApi {
     version: "1.0"
-    operations: [CreateCallback, GetCallback, UpdateCallback, DeleteCallback]
+    operations: [CreateCallback, ListCallbacks, GetCallback, UpdateCallback, DeleteCallback]
 }
 
 structure HttpDestination {
@@ -61,6 +62,22 @@ operation CreateCallback {
     }
     output: CallbackResult
     errors: [InvalidConfiguration, StorageFailure]
+}
+
+list CallbackList {
+    member: CallbackResult
+}
+
+structure ListCallbacksResult {
+    @required
+    callbacks: CallbackList
+}
+
+@readonly
+@http(method: "GET", uri: "/management/callbacks", code: 200)
+operation ListCallbacks {
+    output: ListCallbacksResult
+    errors: [StorageFailure]
 }
 
 @readonly

@@ -1,10 +1,10 @@
 package retryagain.scheduler
 
 import cats.effect.IO
-import retryagain.domain.Scope
 
 import java.time.Instant
+import java.util.UUID
 
 trait RetryScheduler:
-  /** Claim eligible attempts and enqueue their references in the same transaction. */
-  def scheduleDue(scope: Scope, now: Instant, limit: Int): IO[Int]
+  def scheduleDue(schedulerId: UUID, now: Instant, limit: Int): IO[Int]
+  def poll(now: Instant, limit: Int): IO[Int]

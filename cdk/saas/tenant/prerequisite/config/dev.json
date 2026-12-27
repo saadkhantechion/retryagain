@@ -1,0 +1,35 @@
+{
+  "application": "retryagain",
+  "environment": "dev",
+  "deploymentType": "saas",
+  "component": "tenant",
+  "aws": {
+    "accountName": "example-dev",
+    "accountId": "111122223333",
+    "region": "us-east-1"
+  },
+  "tags": {
+    "Project": "RetryAgain",
+    "ManagedBy": "CDK"
+  },
+  "network": {
+    "mode": "shared",
+    "parameterPrefix": "/retryagain/dev/platform/network",
+    "availabilityZones": 2
+  },
+  "postgres": {
+    "mode": "shared",
+    "parameterPrefix": "/retryagain/dev/platform/postgres"
+  },
+  "kafka": {
+    "mode": "create",
+    "provider": "ec2",
+    "instanceType": "t3.small",
+    "brokerCount": 1,
+    "storageGb": 30,
+    "storageType": "gp3",
+    "replicationFactor": 1,
+    "partitions": 3,
+    "retentionHours": 168
+  }
+}

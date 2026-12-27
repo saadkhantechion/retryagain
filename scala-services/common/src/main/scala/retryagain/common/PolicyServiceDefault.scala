@@ -1,10 +1,10 @@
 package retryagain.common
 
 import cats.effect.IO
-import retryagain.api.ScopeName
 import retryagain.domain.Scope
 import retryagain.smithy.api.callback.CallbackNotFound
 import retryagain.smithy.api.policy.*
+import retryagain.smithy.api.receiver.ScopeName
 
 trait PolicyServiceDefault extends PolicyService:
   lazy val repository: PolicyRepository
@@ -17,7 +17,7 @@ trait PolicyServiceDefault extends PolicyService:
         v.initialDelaySeconds > 0 && v.multiplier > 1 && v.maxDelaySeconds >= v.initialDelaySeconds
     for
       _ <- IO.raiseUnless(
-        valid && definition.retryCount > 0 &&
+        valid && definition.retryCount > 0 && definition.retryExpirySeconds.forall(_ > 0) &&
           !definition.transactionServiceName.value.isBlank && !definition.transactionGroupName.value.isBlank
       )(InvalidConfiguration())
       _ <- callbacks.getCallback(definition.callbackId)
@@ -30,6 +30,9 @@ trait PolicyServiceDefault extends PolicyService:
   def getPolicy(serviceName: ScopeName, groupName: ScopeName): IO[PolicyResult] =
     Storage(repository.findPolicy(Scope(serviceName.value, groupName.value)))
       .flatMap(IO.fromOption(_)(PolicyNotFound()))
+
+  def listPolicies(): IO[List[PolicyResult]] =
+    Storage(repository.findAllPolicies())
 
   def updatePolicy(serviceName: ScopeName, groupName: ScopeName, definition: PolicyDefinition): IO[PolicyResult] =
     IO.raiseUnless(

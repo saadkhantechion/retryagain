@@ -1,0 +1,78 @@
+{
+  "application": "retryagain",
+  "environment": "prod",
+  "deploymentType": "saas",
+  "component": "tenant",
+  "aws": {
+    "accountName": "example-prod",
+    "accountId": "111122223333",
+    "region": "us-east-1"
+  },
+  "tags": {
+    "Project": "RetryAgain",
+    "ManagedBy": "CDK"
+  },
+  "compute": {
+    "provider": "fargate"
+  },
+  "services": {
+    "management": {
+      "enabled": true,
+      "cpu": 1024,
+      "memoryMb": 2048,
+      "desiredCount": 2,
+      "minCount": 2,
+      "maxCount": 5,
+      "imageTag": "1.0.0"
+    },
+    "receiver": {
+      "enabled": true,
+      "cpu": 1024,
+      "memoryMb": 2048,
+      "desiredCount": 2,
+      "minCount": 2,
+      "maxCount": 5,
+      "imageTag": "1.0.0"
+    },
+    "scheduler": {
+      "enabled": true,
+      "cpu": 1024,
+      "memoryMb": 2048,
+      "desiredCount": 2,
+      "minCount": 2,
+      "maxCount": 5,
+      "imageTag": "1.0.0"
+    },
+    "executor": {
+      "enabled": true,
+      "cpu": 1024,
+      "memoryMb": 2048,
+      "desiredCount": 2,
+      "minCount": 2,
+      "maxCount": 5,
+      "imageTag": "1.0.0"
+    }
+  },
+  "console": {
+    "enabled": true
+  },
+  "dns": {
+    "domainName": "retryagain.example.com",
+    "wildcard": true
+  },
+  "logging": {
+    "retentionDays": 90
+  },
+  "auth": {
+    "issuer": "https://issuer.example.com",
+    "audience": "retryagain",
+    "jwks": "https://issuer.example.com/keys"
+  },
+  "startServices": false,
+  "ingress": {
+    "scheme": "internet-facing",
+    "allowedCidrs": ["0.0.0.0/0"],
+    "hostedZoneId": "ZEXAMPLE000001",
+    "certificateArn": "arn:aws:acm:us-east-1:111122223333:certificate/00000000-0000-0000-0000-000000000001"
+  }
+}

@@ -1,0 +1,75 @@
+#!/usr/bin/env bash
+set -euo pipefail
+umask 077
+cd "$(dirname "$0")"
+action=$1
+shift
+if [[ $action == init ]]; then
+  [[ ! -e .env ]] || { echo "Keep the existing .env" >&2; exit 1; }
+  set -C
+  {
+    echo "RETRYAGAIN_PROJECT=retryagain-$(openssl rand -hex 5)"
+    for key in DB_PASSWORD MIGRATION_PASSWORD APP_PASSWORD; do
+      echo "$key=$(openssl rand -hex 32)"
+    done
+    echo "RETRYAGAIN_DATABASE=postgres"
+    echo "CONSOLE_PORT=4173"
+    echo "RETRYAGAIN_AUTH_ISSUER="
+    echo "RETRYAGAIN_AUTH_AUDIENCE="
+    echo "RETRYAGAIN_AUTH_JWKS="
+  } >.env
+  exit
+fi
+[[ -s .env ]] || { echo "Initialize or copy .env first" >&2; exit 1; }
+project=$(sed -n 's/^RETRYAGAIN_PROJECT=//p' .env)
+[[ $project =~ ^retryagain-[a-f0-9]{10}$ ]] || exit 2
+dc() { docker compose -p "$project" -f compose.yaml --env-file .env "$@"; }
+db() { dc exec -T db "$@"; }
+database=$(sed -n 's/^RETRYAGAIN_DATABASE=//p' .env)
+[[ $database =~ ^[a-z][a-z0-9_]{0,50}$ ]] || exit 2
+export RETRYAGAIN_DATABASE="$database"
+quiet_db() {
+  local live
+  live=$(dc --profile migration ps --status running --services)
+  if grep -Eq '^(management|api|scheduler|executor|migrator)$' <<<"$live"; then
+    echo "Stop application writes before database maintenance" >&2
+    exit 1
+  fi
+}
+case "$action" in
+  build) dc --profile migration build ;;
+  db) dc up -d --wait db ;;
+  migrate)
+    quiet_db
+    dc run --no-deps --rm migrator
+    db psql -X -U postgres -d "$database" -v ON_ERROR_STOP=1 < grants.sql ;;
+  up)
+    dc up -d --wait db
+    [[ $(db psql -X -U postgres -d "$database" -Atc "SELECT count(*) FROM platform.tenants WHERE status='ACTIVE'") -gt 0 ]] || { echo "Run migrate before startup" >&2; exit 1; }
+    dc up -d --wait --wait-timeout 150 --no-build --pull missing db kafka api management scheduler executor console ;;
+  stop) dc stop console api management executor scheduler ;;
+  down) dc down ;;
+  backup)
+    quiet_db
+    file=$1
+    [[ ! -e $file && ! -e $file.sha256 ]] || exit 2
+    part=$(mktemp "$file.XXXXXXXX")
+    trap 'rm -f "$part"' EXIT
+    db pg_dump -U postgres -Fc "$database" > "$part"
+    db pg_restore --list < "$part" >/dev/null
+    mv "$part" "$file"
+    shasum -a 256 "$file" > "$file.sha256" ;;
+  restore)
+    quiet_db
+    file=$1
+    target=$2
+    [[ $target =~ ^[a-z][a-z0-9_]{0,50}$ && $target != "$database" ]] || exit 2
+    expected=$(cut -d' ' -f1 < "$file.sha256")
+    actual=$(shasum -a 256 < "$file" | cut -d' ' -f1)
+    [[ $expected =~ ^[0-9a-f]{64}$ && "$expected" == "$actual" ]] || { echo "Backup checksum mismatch" >&2; exit 1; }
+    db createdb -U postgres -T template0 "$target" || exit 1
+    db pg_restore -U postgres -d "$target" --exit-on-error --single-transaction < "$file"
+    db psql -X -U postgres -d "$target" -v ON_ERROR_STOP=1 -c "GRANT CREATE ON DATABASE \"$target\" TO ra_migrator"
+    echo "Restored to $target. Verify before changing RETRYAGAIN_DATABASE in .env." ;;
+  *) echo "Use init, build, db, migrate, up, stop, down, backup FILE or restore FILE NEW_DATABASE" >&2; exit 2 ;;
+esac

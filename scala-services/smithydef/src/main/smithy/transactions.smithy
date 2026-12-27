@@ -1,5 +1,5 @@
 $version: "2"
-namespace retryagain.api
+namespace retryagain.smithy.api.receiver
 
 use alloy#UUID
 use smithy4s.meta#unwrap
@@ -14,6 +14,12 @@ string ScopeName
 enum TransactionStatus {
     FAILED
     SUCCESS
+}
+
+/// A JSON object with sender-defined keys and JSON values.
+map TransactionMetadata {
+    key: String
+    value: Document
 }
 
 /// The sender supplies a stable UUID scoped by service and group.
@@ -34,13 +40,16 @@ structure TransactionEnvelope {
     transactionCorrelationId: String
     transactionFailureCode: String
     transactionFailureMessage: String
-    transactionMetadata: Document
+    transactionMetadata: TransactionMetadata
+    /// Opaque JSON value or string (including XML, plain text or Base64).
     /// Required for FAILED. A SUCCESS acknowledgment may omit it.
     transactionPayload: Document
 }
 
 /// Internal Kafka reference. Business data stays in PostgreSQL.
 structure ExecutionRequest {
+    @required
+    tenantId: UUID
     @required
     executionUUID: UUID
     @required

@@ -9,6 +9,9 @@ import com.zaxxer.hikari.HikariDataSource
 object DatabasePool:
   def resource(database: Config): Resource[IO, HikariDataSource] =
     Resource.fromAutoCloseable(IO.blocking {
+      // SQL diagnostics may expand bind variables containing customer payloads.
+      scalikejdbc.GlobalSettings.loggingSQLErrors = false
+      scalikejdbc.GlobalSettings.loggingSQLAndTime = scalikejdbc.LoggingSQLAndTimeSettings(enabled = false)
       val config = new HikariConfig()
       config.setJdbcUrl(database.getString("url"))
       config.setUsername(database.getString("user"))

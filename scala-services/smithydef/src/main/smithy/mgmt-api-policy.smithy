@@ -3,14 +3,15 @@ namespace retryagain.smithy.api.policy
 
 use alloy#simpleRestJson
 use alloy#UUID
-use retryagain.api#StorageFailure
-use retryagain.api#ScopeName
+use retryagain.smithy.api.receiver#StorageFailure
+use retryagain.smithy.api.receiver#ScopeName
 use retryagain.smithy.api.callback#CallbackNotFound
 
 @simpleRestJson
+@httpBearerAuth
 service PolicyApi {
     version: "1.0"
-    operations: [CreatePolicy, GetPolicy, UpdatePolicy, DeletePolicy]
+    operations: [CreatePolicy, ListPolicies, GetPolicy, UpdatePolicy, DeletePolicy]
 }
 
 structure FixedInterval {
@@ -43,9 +44,13 @@ structure PolicyDefinition {
     retryInterval: RetryInterval
     @required
     callbackId: UUID
+    /// Optional lifetime measured from registration, in seconds.
+    @range(min: 1)
+    retryExpirySeconds: Integer
 }
 
 structure PolicyResult {
+    @required paused: Boolean
     @required
     version: Integer
     @required
@@ -61,6 +66,22 @@ operation CreatePolicy {
     }
     output: PolicyResult
     errors: [InvalidConfiguration, CallbackNotFound, PolicyConflict, StorageFailure]
+}
+
+list PolicyList {
+    member: PolicyResult
+}
+
+structure ListPoliciesResult {
+    @required
+    policies: PolicyList
+}
+
+@readonly
+@http(method: "GET", uri: "/management/policies", code: 200)
+operation ListPolicies {
+    output: ListPoliciesResult
+    errors: [StorageFailure]
 }
 
 @readonly

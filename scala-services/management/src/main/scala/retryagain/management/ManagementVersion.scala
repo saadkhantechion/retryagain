@@ -9,6 +9,7 @@ import org.http4s.Response
 import org.http4s.Status
 import retryagain.smithy.api.callback.CallbackApi
 import retryagain.smithy.api.policy.PolicyApi
+import retryagain.smithy.api.scheduler.SchedulerApi
 
 object ManagementVersion:
   def apply(routes: HttpRoutes[IO]): HttpRoutes[IO] =
@@ -19,6 +20,11 @@ object ManagementVersion:
           ) =>
         val version =
           if req.uri.path.renderString.startsWith("/management/callbacks") then CallbackApi.version
+          else if req.uri.path.renderString.startsWith("/management/schedulers") then SchedulerApi.version
+          else if req.uri.path.renderString.startsWith("/management/recovery/") then
+            retryagain.smithy.api.recovery.RecoveryApi.version
+          else if req.uri.path.renderString.startsWith("/management/archives") then
+            retryagain.smithy.api.archive.ArchiveApi.version
           else PolicyApi.version
         val supported = req.contentType.exists { content =>
           val media = content.mediaType
