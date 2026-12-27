@@ -1,0 +1,152 @@
+Feature: The callback service feature
+
+  Scenario Outline: As a user I would like to add http Callback
+    Given callback payload as
+      """
+      {
+        "name": "BillingInvoiceCallback",
+        "endpoint": {
+          "http": {
+            "url": "<url>"
+          }
+        }
+      }
+      """
+    Given ManagementService Http Request Method Post
+    Given ManagementService Http Request Url "/management/callbacks"
+    Given ManagementService Http Request Header Content-Type = "application/json; version=1.0"
+    Given ManagementService Http Request Header Accept = "application/json"
+    When I invoke ManagementService Http Request
+    Then I should get ManagementService Http Response StatusCode = 201
+    Then I should get ManagementService Response body
+    Then I should get ManagementService Response body callback is not null
+    Then Callback table has one record
+    Then Callback table column "name" = "BillingInvoiceCallback"
+    Then Callback table column "callback_type" = "http"
+    Then Callback table column "endpoint.http.url" = "<url>"
+
+    Examples:
+      | url                                               |
+      | https://billing.example.com/api/v1/invoices/retry |
+      | http://orders.example.org:9090/retry?group=web    |
+
+  Scenario: As a user I would like to add kinesis Callback
+    Given callback payload as
+      """
+      {
+        "name": "BillingInvoiceKinesisCallback",
+        "endpoint": {
+          "kinesis": {
+            "streamName": "billing-invoice-retries",
+            "region": "us-east-1",
+            "roleRef": "billing-retry-writer"
+          }
+        }
+      }
+      """
+    Given ManagementService Http Request Method Post
+    Given ManagementService Http Request Url "/management/callbacks"
+    Given ManagementService Http Request Header Content-Type = "application/json; version=1.0"
+    Given ManagementService Http Request Header Accept = "application/json"
+    When I invoke ManagementService Http Request
+    Then I should get ManagementService Http Response StatusCode = 201
+    Then I should get ManagementService Response body
+    Then I should get ManagementService Response body callback is not null
+    Then Callback table has one record
+    Then Callback table column "name" = "BillingInvoiceKinesisCallback"
+    Then Callback table column "callback_type" = "kinesis"
+    Then Callback table column "endpoint.kinesis.streamName" = "billing-invoice-retries"
+    Then Callback table column "endpoint.kinesis.region" = "us-east-1"
+    Then Callback table column "endpoint.kinesis.roleRef" = "billing-retry-writer"
+
+  Scenario: As a user I would like to retrieve callback by id
+    Given the follow sql statements
+      """
+      INSERT INTO callbacks (id, name, endpoint)
+      VALUES (
+        'd5954046-3fbc-4b1b-8e8b-3599dd505632',
+        'BillingInvoiceCallback',
+        '{"http":{"url":"https://billing.example.com/api/v1/invoices/retry"}}'::jsonb
+      );
+      """
+    Given ManagementService Http Request Method Get
+    Given ManagementService Http Request Url "/management/callbacks/d5954046-3fbc-4b1b-8e8b-3599dd505632"
+    Given ManagementService Http Request Header Accept = "application/json"
+    When I invoke ManagementService Http Request
+    Then I should get ManagementService Http Response StatusCode = 200
+    Then I should get ManagementService Response body.jsonpath "$.id" = "d5954046-3fbc-4b1b-8e8b-3599dd505632"
+    Then I should get ManagementService Response body.jsonpath "$.callback.name" = "BillingInvoiceCallback"
+    Then I should get ManagementService Response body.jsonpath "$.callback.endpoint.http.url" = "https://billing.example.com/api/v1/invoices/retry"
+
+  Scenario: As a user I would like to delete callback
+    Given the follow sql statements
+      """
+      INSERT INTO callbacks (id, name, endpoint)
+      VALUES (
+        'd5954046-3fbc-4b1b-8e8b-3599dd505632',
+        'BillingInvoiceCallback',
+        '{"http":{"url":"https://billing.example.com/api/v1/invoices/retry"}}'::jsonb
+      );
+      """
+    Given ManagementService Http Request Method Delete
+    Given ManagementService Http Request Url "/management/callbacks/d5954046-3fbc-4b1b-8e8b-3599dd505632"
+    Given ManagementService Http Request Header Accept = "application/json"
+    When I invoke ManagementService Http Request
+    Then I should get ManagementService Http Response StatusCode = 204
+    Then Callback table has 0 records
+
+  Scenario: As a user I would like to update callback
+    Given the follow sql statements
+      """
+      INSERT INTO callbacks (id, name, endpoint)
+      VALUES (
+        'd5954046-3fbc-4b1b-8e8b-3599dd505632',
+        'BillingInvoiceCallback',
+        '{"http":{"url":"https://billing.example.com/api/v1/invoices/retry"}}'::jsonb
+      );
+      """
+    Given callback payload as
+      """
+      {
+        "name": "BillingInvoiceCallback",
+        "endpoint": {
+          "http": {
+            "url": "https://billing.example.com/api/v2/invoices/retry"
+          }
+        }
+      }
+      """
+    Given ManagementService Http Request Method Put
+    Given ManagementService Http Request Url "/management/callbacks/d5954046-3fbc-4b1b-8e8b-3599dd505632"
+    Given ManagementService Http Request Header Content-Type = "application/json; version=1.0"
+    Given ManagementService Http Request Header Accept = "application/json"
+    When I invoke ManagementService Http Request
+    Then I should get ManagementService Http Response StatusCode = 200
+    Then I should get ManagementService Response body.jsonpath "$.callback.endpoint.http.url" = "https://billing.example.com/api/v2/invoices/retry"
+    Then Callback table has one record
+    Then Callback table column "id" = "d5954046-3fbc-4b1b-8e8b-3599dd505632"
+    Then Callback table column "endpoint.http.url" = "https://billing.example.com/api/v2/invoices/retry"
+
+  Scenario: As a user I would like to retrieve all callbacks
+    Given the follow sql statements
+      """
+      INSERT INTO callbacks (id, name, endpoint)
+      VALUES ('fc2b9151-062c-46c5-86b7-5739794ba580', 'OrderEventsCallback',
+              '{"kinesis":{"streamName":"order-events","region":"us-east-1"}}'::jsonb);
+      INSERT INTO callbacks (id, name, endpoint)
+      VALUES ('d5954046-3fbc-4b1b-8e8b-3599dd505632', 'BillingInvoiceCallback',
+              '{"http":{"url":"https://billing.example.com/api/v1/invoices/retry"}}'::jsonb);
+      """
+    Given ManagementService Http Request Method Get
+    Given ManagementService Http Request Url "/management/callbacks"
+    Given ManagementService Http Request Header Accept = "application/json"
+    When I invoke ManagementService Http Request
+    Then I should get ManagementService Http Response StatusCode = 200
+    Then I should get ManagementService Response body.jsonpath "$.callbacks.length()" = "2"
+    Then I should get ManagementService Response body.jsonpath "$.callbacks[0].id" = "d5954046-3fbc-4b1b-8e8b-3599dd505632"
+    Then I should get ManagementService Response body.jsonpath "$.callbacks[0].callback.name" = "BillingInvoiceCallback"
+    Then I should get ManagementService Response body.jsonpath "$.callbacks[0].callback.endpoint.http.url" = "https://billing.example.com/api/v1/invoices/retry"
+    Then I should get ManagementService Response body.jsonpath "$.callbacks[1].id" = "fc2b9151-062c-46c5-86b7-5739794ba580"
+    Then I should get ManagementService Response body.jsonpath "$.callbacks[1].callback.name" = "OrderEventsCallback"
+    Then I should get ManagementService Response body.jsonpath "$.callbacks[1].callback.endpoint.kinesis.streamName" = "order-events"
+    Then I should get ManagementService Response body.jsonpath "$.callbacks[1].callback.endpoint.kinesis.region" = "us-east-1"

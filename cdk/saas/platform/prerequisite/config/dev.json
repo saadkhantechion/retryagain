@@ -1,0 +1,31 @@
+{
+  "application": "retryagain",
+  "environment": "dev",
+  "deploymentType": "saas",
+  "component": "platform",
+  "aws": {
+    "accountName": "example-dev",
+    "accountId": "111122223333",
+    "region": "us-east-1"
+  },
+  "tags": {
+    "Project": "RetryAgain",
+    "ManagedBy": "CDK"
+  },
+  "network": {
+    "mode": "create",
+    "cidr": "10.42.0.0/16",
+    "availabilityZones": 2,
+    "natGateways": 1
+  },
+  "postgres": {
+    "mode": "create",
+    "engineVersion": "16",
+    "instanceType": "db.t4g.micro",
+    "allocatedStorageGb": 20,
+    "maxAllocatedStorageGb": 100,
+    "multiAz": false,
+    "backupRetentionDays": 1,
+    "deletionProtection": false
+  }
+}

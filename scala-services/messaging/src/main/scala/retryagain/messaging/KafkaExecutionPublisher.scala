@@ -1,0 +1,3 @@
+package retryagain.messaging
+
+trait KafkaExecutionPublisher extends ExecutionPublisher
