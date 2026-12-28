@@ -1,4 +1,7 @@
 # retryagain
+
+[User guide](docs/USER_GUIDE.md) · [Walk through your first retry](docs/USER_GUIDE.md#walk-through-your-first-retry)
+
 RetryAgain — Enterprise Transaction Recovery as a Service.  
 `Failures are inevitable. Recovery should be automatic.`
 

@@ -1,5 +1,7 @@
 # RetryAgain console
 
+Start with the [user guide and guided demo](USER_GUIDE.md) for a walkthrough of the console.
+
 ## Platform dashboard
 
 Run `make localsaas-up` and open [the platform dashboard](http://127.0.0.1:4174). Use the 15-minute platform administrator token from the terminal. On a shared deployment open the admin hostname and use a token with `retryagain.platform` and no tenant claim. The operator console remains separate.
