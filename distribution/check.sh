@@ -21,18 +21,16 @@ trap cleanup EXIT
 ./retryagain build
 ./retryagain db
 ./retryagain migrate
-first=tenant_00000000000000000000000000000001
-second=tenant_00000000000000000000000000000002
-sql postgres "INSERT INTO platform.tenants(tenant_id,tenant_name,subdomain) VALUES ('00000000-0000-0000-0000-000000000002','Second','second')"
-./retryagain migrate
-for schema in "$first" "$second"; do
+first=retryagain
+for schema in "$first"; do
   [[ $(sql postgres "SELECT count(*) FROM $schema.flyway_schema_history WHERE success AND version::integer=1") == 1 ]] || exit 1
-  sql postgres "INSERT INTO $schema.callbacks(name,endpoint) VALUES ('$schema','{\"http\":{\"url\":\"https://example.com\"}}')"
+  sql postgres "SET LOCAL search_path TO retryagain,pg_temp; INSERT INTO $schema.callbacks(name,endpoint) VALUES ('$schema','{\"http\":{\"url\":\"https://example.com\"}}')"
 done
 ./retryagain up
 port=$(dc port console 8080)
 curl -fsS "http://$port/" | grep -q RetryAgain
 curl -fsS -H "Authorization: Bearer $DEMO_OPERATOR" -H 'Content-Type: application/json; version=1.0' "http://$port/management/callbacks" | grep -q "$first"
+dc ps --status running --services | grep -qx kafka-receiver
 if ./retryagain backup busy.dump; then exit 1; fi
 ./retryagain stop
 ./retryagain backup baseline.dump
@@ -43,7 +41,7 @@ if ./retryagain restore invalid.dump badrestore; then exit 1; fi
 [[ $(sql postgres "SELECT count(*) FROM pg_database WHERE datname='badrestore'") == 0 ]] || exit 1
 # The production classpath contains only the pre-release V001 baseline.
 # Make two throwaway future versions visible to this test process alone.
-for kind in migration platform; do
+for kind in migration; do
   mkdir -p "fixture/db/$kind"
   echo 'CREATE TABLE upgrade_probe(version integer PRIMARY KEY); INSERT INTO upgrade_probe VALUES (2);' > "fixture/db/$kind/V002__intermediate.sql"
   echo 'INSERT INTO upgrade_probe SELECT version + 1 FROM upgrade_probe;' > "fixture/db/$kind/V003__target.sql"
@@ -54,12 +52,12 @@ upgrade() {
 }
 upgrade
 upgrade
-for schema in platform "$first" "$second"; do
+for schema in "$first"; do
   [[ $(sql postgres "SELECT array_agg(version ORDER BY version) FROM $schema.upgrade_probe") == '{2,3}' ]] || exit 1
 done
 ./retryagain restore baseline.dump recovered
 if ./retryagain restore baseline.dump recovered; then exit 1; fi
-for schema in "$first" "$second"; do
+for schema in "$first"; do
   for database in postgres recovered; do
     [[ $(sql "$database" "SELECT name FROM $schema.callbacks") == "$schema" ]] || exit 1
   done
@@ -72,4 +70,4 @@ mv new.env .env
 ./retryagain up
 port=$(dc port console 8080)
 curl -fsS -H "Authorization: Bearer $DEMO_OPERATOR" -H 'Content-Type: application/json; version=1.0' "http://$port/management/callbacks" | grep -q "$first"
-echo "Verified fresh install, two tenant schemas, skipped upgrade, repeat migration and restore"
+echo "Verified fresh install, single application schema, skipped upgrade, repeat migration and restore"

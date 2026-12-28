@@ -22,7 +22,11 @@ trait FailedTransactionRepositoryDefault extends FailedTransactionRepository:
       occurred_at=case when status='SUCCESS' then occurred_at else $time end where $scope""".update.apply()
     if updated == 0 then Left(Rejection.UnknownTransaction)
     else
+      // SUCCESS can arrive inside the callback. Count its active attempt before clearing
+      // the lease so executor completion only records history and cannot count it twice.
       sql"""update retry_management set state='RESOLVED', due=null, lease_owner=null, lease_until=null,
+            attempts=attempts+case when state='EXECUTING' then 1 else 0 end,
+            last_attempt_at=case when state='EXECUTING' then now() else last_attempt_at end,
             updated_at=now(), revision=revision+1
             where $scope and state<>'RESOLVED'""".update.apply()
       Right(Receipt.Resolved)
@@ -41,13 +45,16 @@ trait FailedTransactionRepositoryDefault extends FailedTransactionRepository:
       where $scope on conflict do nothing""".update.apply()
     if inserted == 1 then
       val added =
-        sql"""insert into retry_management(service,grp,id,policy_id,policy_version,retry_limit,state,due,expires_at,interval_snapshot,callback_snapshot,callback_id_snapshot,callback_version)
-        select service,grp,$uuid,policy_id,version,retry_count,'PENDING',
-               now()+delay_seconds*interval '1 second',now()+retry_expiry_seconds*interval '1 second',
-               retry_interval,c.endpoint,c.id,c.callback_version
-        from policies p join callbacks c on c.id=p.callback_id where $scope""".update.apply()
-      require(added == 1)
-      Right(Receipt.Registered)
+        sql"""insert into retry_management(service,grp,id,policy_id,policy_version,retry_limit,state,due,expires_at,interval_snapshot,calendar_snapshot,callback_snapshot,callback_id_snapshot,callback_version)
+        select service,grp,$uuid,policy_id,version,retry_count,case when delay_seconds is null then 'MANUAL' else 'PENDING' end,
+               retry_open_at(now()+delay_seconds*interval '1 second',business_calendar),now()+retry_expiry_seconds*interval '1 second',
+               retry_interval,business_calendar,c.endpoint,c.id,c.callback_version
+        from policies p join callbacks c on c.id=p.callback_id where $scope returning state"""
+          .map(_.string("state"))
+          .single
+          .apply()
+          .getOrElse(sys.error("Missing policy"))
+      Right(if added == "MANUAL" then Receipt.Manual else Receipt.Registered)
     else
       sql"""select (t.redacted_at is not null or (t.original_context = (body - 'transactionPayload') and
           (case when t.payload_is_json then t.original::jsonb else to_jsonb(t.original) end)

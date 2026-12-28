@@ -8,7 +8,7 @@ import {
   aws_applicationautoscaling as scaling,
   aws_logs as logs,
 } from "aws-cdk-lib";
-import { identity } from "../onprem/identity";
+import { identity } from "../identity";
 import { dashboard } from "./dashboard";
 import { ingress } from "./ingress";
 import { consoleAssets } from "./console";
@@ -27,9 +27,6 @@ export class RuntimeStack extends Stack {
     const subnets = Fn.split(",", get("network/TaskSubnetIds"));
     const group = (worker: boolean) => [
       get("network/" + (worker ? "Worker" : "Service") + "SecurityGroupId"),
-      ...(c.component === "tenant"
-        ? [get("network/DatabaseClientGroupId")]
-        : []),
     ];
     const auth = identity(this, c);
     const login = auth.cognito;
@@ -64,26 +61,19 @@ export class RuntimeStack extends Stack {
       task: NonNullable<Runtime["migration"]>,
       service?: Runtime["services"][string],
     ) => {
-      const worker = name === "Scheduler" || name === "Executor";
+      const extra = name === "KafkaReceiver" || name === "BulkRetryWorker";
+      const worker = name === "Scheduler" || name === "Executor" || extra;
+      const publish = name === "Receiver" && !!c.ingressService;
       const login = runtime(
-        name === "Migrator"
-          ? "MigrationSecretArn"
-          : name === "Platform"
-            ? "PlatformSecretArn"
-            : "ApplicationSecretArn",
+        name === "Migrator" ? "MigrationSecretArn" : "ApplicationSecretArn",
       );
       const env: Record<string, string> = { POSTGRES_URL: dbUrl };
       const secrets: Record<string, string> = {
         POSTGRES_USER: login + ":username::",
         POSTGRES_PASSWORD: login + ":password::",
       };
-      if (c.component !== "onprem" && name !== "Migrator")
-        env.RETRYAGAIN_TENANT_DOMAIN = c.dns!.domainName;
       const port = (
-        { Receiver: 8080, Management: 8081, Platform: 8083 } as Record<
-          string,
-          number
-        >
+        { Receiver: 8080, Management: 8081 } as Record<string, number>
       )[name];
       if (port)
         Object.assign(env, {
@@ -91,20 +81,24 @@ export class RuntimeStack extends Stack {
           RETRYAGAIN_AUTH_AUDIENCE: auth.audience,
           RETRYAGAIN_AUTH_JWKS: auth.jwks,
         });
-      if ((name === "Platform" || name === "Management") && auth.cognito) {
+      if (name === "Management" && auth.cognito) {
         env.RETRYAGAIN_COGNITO_ISSUER = auth.cognito.issuer;
         env.RETRYAGAIN_COGNITO_DOMAIN = auth.cognito.domain;
         env.RETRYAGAIN_COGNITO_CLIENT_ID = clientId!;
       }
       if (name === "Receiver" && auth.sender)
         env.RETRYAGAIN_COGNITO_SENDER_SERVICE = auth.sender;
-      if (worker) {
+      if (worker || publish) {
+        if (extra || publish) env.KAFKA_INGRESS_SERVICE = c.ingressService!;
+        if (publish) env.KAFKA_INGRESS_ENABLED = "true";
         env.KAFKA_BOOTSTRAP_SERVERS = runtime("KafkaBootstrapServers");
         env.KAFKA_EXECUTION_TOPIC = runtime("KafkaTopic");
         const auth = runtime(
-          name === "Scheduler"
-            ? "KafkaProducerSecretArn"
-            : "KafkaConsumerSecretArn",
+          extra || publish
+            ? name + "KafkaSecretArn"
+            : name === "Scheduler"
+              ? "KafkaProducerSecretArn"
+              : "KafkaConsumerSecretArn",
         );
         env.KAFKA_SECURITY_PROTOCOL = "SASL_SSL";
         secrets.KAFKA_CA_BASE64 = auth + ":ca::";
@@ -118,8 +112,7 @@ export class RuntimeStack extends Stack {
         removalPolicy: RemovalPolicy.RETAIN,
       });
       const ui =
-        c.console.enabled &&
-        name === (c.component === "platform" ? "Platform" : "Management")
+        c.console.enabled && name === "Management"
           ? consoleAssets(this, c, runtime(name + "TaskRoleArn"), assets)
           : undefined;
       const definition = new ecs.CfnTaskDefinition(this, name + "Task", {

@@ -12,6 +12,7 @@ enum Submission:
 
 enum Receipt:
   case Registered
+  case Manual
   case Existing(state: String)
   case Resolved
 

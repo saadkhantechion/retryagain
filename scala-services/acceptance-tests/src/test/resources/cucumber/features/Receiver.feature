@@ -148,3 +148,31 @@ Feature: The receiver service feature
     When I invoke ReceiverService Http Request
     Then I should get ReceiverService Http Response StatusCode = 400
     Then Transaction table has 0 records
+
+  Scenario Outline: Snapshot <strategy> when a failure arrives
+    Given the follow sql statements
+      """
+      INSERT INTO callbacks(id,name,endpoint) VALUES ('d5954046-3fbc-4b1b-8e8b-3599dd505632','Billing','{"noop":{}}');
+      INSERT INTO policies(service,grp,version,delay_seconds,callback_id,retry_count,retry_interval,business_calendar)
+      VALUES ('BillingService','Invoices',1,<delay>,'d5954046-3fbc-4b1b-8e8b-3599dd505632',3,'<interval>',
+        '{"timeZone":"UTC","weekdays":[1,2,3,4,5],"opensAt":"09:00","closesAt":"17:00"}');
+      """
+    Given transaction payload as
+      """
+      {"contractVersion":"1.0","transactionUUID":"459d4063-fbae-41d5-96cf-9b70aa90f311",
+       "transactionServiceName":"BillingService","transactionGroupName":"Invoices",
+       "transactionTimestamp":"2026-01-01T10:00:00Z","transactionStatus":"FAILED","transactionPayload":"opaque"}
+      """
+    Given ReceiverService Http Request Method Post
+    Given ReceiverService Http Request Url "/transactions"
+    Given ReceiverService Http Request Header Content-Type = "application/json; version=1.0"
+    When I invoke ReceiverService Http Request
+    Then I should get ReceiverService Http Response StatusCode = 202
+    Then I should get ReceiverService Response body = "<state>"
+    Then retry_management table column "state" = "<state>"
+    Then retry_management table column "calendar_snapshot.timeZone" = "UTC"
+
+    Examples:
+      | strategy | delay | interval                               | state   |
+      | manual   | null  | {"manual":{}}                          | MANUAL  |
+      | sequence | 5     | {"sequence":{"delaysSeconds":[5,9,3]}} | PENDING |

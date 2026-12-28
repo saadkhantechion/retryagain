@@ -1,9 +1,30 @@
-# retryagain
+# RetryAgain
 
 [User guide](docs/USER_GUIDE.md) · [Walk through your first retry](docs/USER_GUIDE.md#walk-through-your-first-retry)
 
-RetryAgain — Enterprise Transaction Recovery as a Service.  
-`Failures are inevitable. Recovery should be automatic.`
+Self-hosted retry scheduling with PostgreSQL, Kafka and one operator console.
+
+## Quick start
+
+Install Docker with Compose v2, Java, sbt, Node and Python 3. Run these commands from the project root.
+
+```sh
+make local-up
+make local-demo
+```
+
+Open [RetryAgain](http://127.0.0.1:4173) and paste the operator token printed by local-up. Run `make local-token` for the current token after expiry. The optional demo creates a unique no-op policy, submits a failure, starts the scheduler and verifies three attempts through the console API. Select its row on Overview to inspect the history.
+
+The local stack starts PostgreSQL, Flyway, Kafka, HTTP and Kafka receivers, management, scheduler, executor, a development issuer and the console. Ports 4173, 8080 and 8081 bind to loopback. No external destination or cloud emulator is needed. Use this demo only on a trusted development machine.
+
+- [Kafka ingestion and service authorization](docs/KAFKA_INGRESS.md) · Run `make local-kafka-demo` to test both publishing paths.
+- [Bulk operations](docs/RECOVERY_OPERATIONS.md#bulk-retry) · Run `make local-bulk-demo` to exercise asynchronous scheduling.
+- [Manual console walkthrough](docs/CONSOLE.md)
+- `make local-ps` shows service health.
+- `make local-update SERVICE=retry-mgmt-service` rebuilds one service. Other choices are retry-console, retry-receiver, kafka-receiver, bulk-retry-worker, scheduler and executor.
+- `make local-down` preserves the volumes.
+
+This branch uses a single retryagain PostgreSQL schema and a new Kafka reference format. Start with fresh volumes. Existing databases are not automatically imported.
 
 ## Customer release candidates
 
@@ -14,35 +35,13 @@ make release VERSION=0.1.0-dev.2
 make release-check VERSION=0.1.0-dev.2
 ```
 
-Look under `.tmp/releases/` for the tarball and SHA-256 checksum. The archive contains generated native-packager Docker contexts for five workloads, the tenant console, the OnPrem CDK entry points, notices and an application SBOM. It excludes the SaaS platform. See the [customer guide](distribution/README.md) and [redistribution review](distribution/REDISTRIBUTION.md).
+Look under `.tmp/releases/` for the tarball and SHA-256 checksum. The archive contains generated native-packager Docker contexts for five workloads, the console, the OnPrem CDK entry points, notices and an application SBOM. See the [customer guide](distribution/README.md) and [redistribution review](distribution/REDISTRIBUTION.md).
 
 The verification command checks the extracted manifest, synthesizes the bundled OnPrem runtime and exercises a throwaway Compose deployment. It checks an authenticated callback read before and after restoring to a new database. Synthetic V002 and V003 scripts are mounted only into the rehearsal process. The release still ships V001. Review the resulting license metadata and test actual historical releases after the first production freeze.
-
-## Management console
-
-Use **Archives** in the tenant console to preview, queue and schedule [archival of resolved retry history](docs/ACCESS_AND_RETENTION.md#tenant-archive-jobs). MS16 changes the prerelease V001 baseline. Use a fresh development database and preserve existing data before replacing a volume.
-
-Run `make localsaas-up` from the project root to build and launch the [local SaaS stack](local-saas-compose.yaml). Open [the console](http://127.0.0.1:4173) and use the temporary operator token printed in your terminal. It expires after 15 minutes. Run the target again to issue a fresh token. If you configure external [verification settings](docs/ACCESS_AND_RETENTION.md), use your own operator token instead.
-
-Use the separate platform administrator token at the [platform dashboard](http://127.0.0.1:4174) to [onboard customers](docs/CONSOLE.md#platform-dashboard). The [standalone migrator](docs/multi-tenancy.md#ms12c-provisioning) provisions a separate business schema for each tenant. Business tokens require a signed `tenantId`. The APIs support [dedicated and shared hostname routing](docs/multi-tenancy.md#ms12d-request-authentication). Set the same tenant domain on all three APIs and both [delivery workers](docs/multi-tenancy.md#ms12e-scheduling-and-delivery) for shared routing. Drain earlier Kafka references before upgrading. **Existing public data stays in place and is not copied to the default tenant.**
-
-Open **API clients** to register a local sender, issue its one-time secret and rotate credentials. See the [client credentials example](docs/authentication.md). Run `make clients-demo` to exercise the complete local lifecycle in a disposable stack. Customer-owned issuers handle provisioning separately.
-
-To rebuild and replace one running service, use `make localsaas-update SERVICE=retry-mgmt-service`. You can also specify `retry-receiver`, `tenant-console`, `retry-platform-service` or `platform-console`. The original `retry-console` name still works. Run `make localsaas-help` for examples. The update retains the current port and token verification settings. It does not renew expired tokens or run database migrations. Expect a short interruption for the selected service. Refresh your browser after a console update.
-
-**Submit failure** opens with editable JSON for a Billing policy when available, otherwise the first configured policy or Billing / Invoices if none exists. You can paste JSON, drop a file or load a fresh example. Choose **Generate test token** to fill the sender field for the service in the JSON. You can switch services without restarting. With external authentication, paste a matching sender token. See [authentication](docs/authentication.md). Create a callback and matching retry policy before your first submission.
-
-The HTTP receiver listens on localhost port 8080, management on 8081 and platform on 8083. Override the ports with RECEIVER_PORT, CONSOLE_PORT, MANAGEMENT_PORT, PLATFORM_PORT and PLATFORM_CONSOLE_PORT. PostgreSQL stays internal. Flyway runs once before the APIs start. The stack starts without sample data or delivery workers. Run `make localsaas-down` to remove the containers while keeping the database volume.
-
-Run `make console-demo` from the root for a disposable dashboard with 36 sample transactions. Open the printed URL and paste the temporary operator token. See [console setup and workflows](docs/CONSOLE.md) for the configured stack and local development.
 
 ## API access
 
 Configure [token verification and retention](docs/ACCESS_AND_RETENTION.md) before starting the APIs. Both services require a trusted issuer, audience and RSA public key. The recovery demo creates its own short-lived credentials.
-
-## Tenant recovery demo
-
-Run `make tenant-recovery-demo` from the project root with Docker and sbt available. This builds the worker, receiver and migration images, then runs an isolated PostgreSQL and Kafka stack with a local HTTP callback recorder. It creates its own project and removes the project volumes on exit. See [restart and replay checks](docs/multi-tenancy.md#ms12g-restart-and-replay).
 
 ## Recovery demo
 
@@ -72,11 +71,10 @@ Run `make operator-demo` to extend the recovery demo with correlation lookup, pa
 
 ## Repository layout
 
-- [CDK applications](cdk/README.md) provide JSON-configured prerequisite and runtime stacks for SaaS platform, SaaS tenant and OnPrem. Run `make cdk-test` or `make saas-tenant-runtime-synth ENV=dev`.
+- [CDK](cdk/README.md) contains the prerequisite and runtime stacks.
 - [AWS rollout and dashboards](cdk/runtime.md) covers publishing images, running Flyway, serving both consoles and verifying deployment health.
 - [Parameter Store contract](cdk/runtime-contract/README.md) documents infrastructure discovery for each deployment.
-- `tenant-console/` contains the React and TypeScript operator console.
-- `platform-console/` contains the independent SaaS customer onboarding console.
+- `retry-console/` contains the React and TypeScript operator console.
 - `scala-services/` owns the multi-project sbt build and native-packager image definitions. The table below describes the 11 subprojects.
 - Run Docker Compose and the functional test build from `scala-services/`.
 
@@ -105,9 +103,9 @@ The sbt launcher reads `scala-services/project/build.properties`. The check scri
 | receiver | Cats Effect IOApp, Smithy4s http4s routes and Ember server |
 | messaging | Execution-reference JSON codec and Kafka publisher and consumer |
 | scheduler | Scheduling interface for scoped claims and outbox writes |
-| executor | Execution leases, attempt history and HTTP, Kafka and Kinesis delivery |
-| platform | SaaS tenant administration and provisioning readiness on /platform/tenants |
-| management | Callback and retry policy CRUD adapters (management profile), policy administration interface |
+| callback-transport | Shared credential resolution, AWS clients and read-only connection tests |
+| executor | Execution leases, attempt history and HTTP, Kafka, Kinesis, SQS, SNS and no-op delivery |
+| management | Management APIs, archive jobs and [alert evaluation and notification delivery](docs/ALERTS.md) |
 | acceptance-tests | Cucumber scenarios and step definitions, with sbt project ID `acceptanceTests` |
 
 The receiver runs by default. Flyway creates the schema without inserting data. The [callback](scala-services/smithydef/src/main/smithy/mgmt-api-callback.smithy) and [policy](scala-services/smithydef/src/main/smithy/mgmt-api-policy.smithy) contracts define [callback and policy operations](docs/CALLBACKS_AND_POLICIES.md). Management runs separately on localhost:8081 with the management Compose profile. Management requires the retryagain.manage scope. Use synthetic data locally. No Kafka broker or callback delivery is needed for the current tests.
@@ -119,6 +117,22 @@ Edit [transactions.smithy](scala-services/smithydef/src/main/smithy/transactions
 From the repository root, run `python3 scripts/export-openapi.py` after local compilation to write `scala-services/target/receiver.openapi.json`. Use this export for API consumers. The raw Smithy4s 0.19.14 OpenAPI output assumes JSON responses and lists only the default success code. The export documents both response representations and HTTP 200 replay behavior.
 
 The generated `ReceiverService[IO]` is implemented by `ReceiverServiceDefault`. Smithy4s builds the http4s routes. The v1 compatibility middleware preserves sender fields for duplicate comparison, limits requests to one MiB and returns plain text by default. Smithy clients explicitly request `Accept: application/json` and receive JSON strings for modeled results.
+
+### Receiver replay and concurrency
+
+A transaction is identified by service, group and UUID together. Different services and groups can reuse a UUID. For a given key, PostgreSQL commits the original failure and its retry state together.
+
+| Submission | Receiver response |
+| --- | --- |
+| First failure for a configured scope | 202 PENDING or 202 MANUAL for a [manual-only policy](docs/CALLBACKS_AND_POLICIES.md#advanced-retry-policies) |
+| Exact replay of a registered failure | 200 with its current retry state |
+| Different failure envelope for the same key while original data is retained | 409 without overwriting the winner |
+| Success for a registered transaction | 200 RESOLVED. Repeated success preserves the first accepted success timestamp. |
+| Success with no visible registration in that scope | 404. No acknowledgment is stored. |
+
+If the first failure and success overlap, success can arrive before the failure commits. After a 404, confirm registration and resubmit the success. Once success is acknowledged, replaying the original failure cannot reopen the transaction. Preserve the original timestamp and sender fields on failure replay.
+
+[ReceiverReliability.feature](scala-services/acceptance-tests/src/test/resources/cucumber/features/ReceiverReliability.feature) runs concurrent exchanges inside individual sequential scenarios. Each batch uses a fresh receiver and pool against the same test database. The [Docker recovery check](scripts/check-recovery.sh) also restarts the receiver, scheduler and executor and replays the original messages.
 
 ## Wiring and tests
 
@@ -150,9 +164,13 @@ make ftest-run
 make ftest-down
 ```
 
-Run `make help` to list commands. `make ftest-up` creates the retryagain_ftests database if it is missing from an existing volume. `make ftest-run` invokes the JUnit Cucumber runner directly through sbt. You can repeat it while PostgreSQL is running. Before each suite run, JUnit resets public, platform and the known tenant fixture schemas in `retryagain_ftests` and applies the platform and tenant baselines. Business scenarios start on the default tenant. Keep only disposable test data in this database. The scenarios call management routes in memory. For a standalone run with automatic database setup and cleanup, use `./scala-services/build.sh`.
+Run `make help` to list commands. `make ftest-up` creates the retryagain_ftests database if it is missing from an existing volume. `make ftest-run` invokes the JUnit Cucumber runner directly through sbt. You can repeat it while PostgreSQL is running. Before each suite run, JUnit resets the retryagain schema in the isolated retryagain_ftests database and runs Flyway before the suite.
 
 For an IDE run, use `make ftest-up` from the project root, then launch CucumberTestRunner. Defaults are localhost:5432, database retryagain_ftests, user postgres, password demo. Before each scenario, the hook clears all application tables and resets identity sequences while preserving Flyway history. Use `make ftest-down` to stop the local test stack and retain its volume.
+
+### Load checks
+
+Run `make load-test` at the project root with Docker running. It runs the three [load scenarios](docs/PERFORMANCE.md) with isolated PostgreSQL through the JUnit runner. The standard functional suite includes a smaller sample.
 
 ### Functional-test coverage
 
@@ -180,13 +198,15 @@ Run `bash scripts/check-kafka.sh` from the repository root after building the im
 From scala-services, use a fresh development database and start both workers with the local broker.
 
 ```sh
-sbt --server migrator/Docker/publishLocal scheduler/Docker/publishLocal executor/Docker/publishLocal
+sbt --server migrator/Docker/publishLocal scheduler/Docker/publishLocal executor/Docker/publishLocal management/Docker/publishLocal
 docker compose --profile scheduler --profile executor up -d scheduler executor
 ```
 
 The default consumer group is `retryagain-executor-v1`. Set `KAFKA_EXECUTOR_GROUP` to override it. See [callback configuration](docs/CALLBACKS_AND_POLICIES.md) for destination references. Start only in a trusted environment. Management can configure arbitrary HTTP URLs reachable from the executor.
 
-Run `bash scripts/check-executor.sh` from the repository root after building the images. This disposable Compose check exercises the scheduler, internal Kafka topic, executor and all three callback types. It uses a separate callback topic on the local Kafka broker and a Python container for HTTP and a simulated Kinesis PutRecord endpoint. Synthetic credentials and the JSON protocol override apply only to this check. It requires no AWS account.
+See [callback authentication](docs/CALLBACK_AUTH.md) for credentials, Kafka TLS and SASL, cross-account profiles, and endpoint overrides. Use **Callbacks → Test connection** before assigning a policy. Run `bash scripts/check-callback-auth.sh` from the root with OpenSSL and keytool to verify local TLS authentication. It generates temporary certificates and synthetic credentials.
+
+Run `bash scripts/check-executor.sh` after building the images. It also verifies that connection checks leave attempt counts unchanged. The disposable Docker stack verifies HTTP, direct and aliased Kafka topics, Kinesis, and standard and FIFO SQS and SNS requests. It uses a local broker and a Python sink with synthetic AWS credentials. See [callback configuration](docs/CALLBACKS_AND_POLICIES.md).
 
 ## Database migrations
 

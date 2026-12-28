@@ -1,14 +1,13 @@
 package retryagain.common
 
 import cats.effect.IO
-import retryagain.domain.TenantContext
 import scalikejdbc.*
 import scala.util.control.NonFatal
 
 trait ArchiveBatchRepositoryDefault extends ArchiveBatchRepository:
-  lazy val database: TenantDatabase
+  lazy val database: RequestDatabase
 
-  def tick(tenant: TenantContext, limit: Int): IO[Unit] = database.localTx(tenant) { implicit session =>
+  def tick(limit: Int): IO[Unit] = database.localTx { implicit session =>
     require(limit > 0 && limit <= 1000)
     sql"set local lock_timeout = '2s'".execute.apply()
     // Advance only if the due run was accepted. Missed intervals coalesce into one run.

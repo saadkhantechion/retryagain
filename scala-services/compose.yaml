@@ -34,8 +34,6 @@ services:
     image: retryagain-scheduler:local
     profiles: [scheduler]
     environment:
-      RETRYAGAIN_TENANT_ID: ${RETRYAGAIN_TENANT_ID:-00000000-0000-0000-0000-000000000001}
-      RETRYAGAIN_TENANT_DOMAIN: ${RETRYAGAIN_TENANT_DOMAIN:-}
       RESOLVED_RETENTION_DAYS: ${RESOLVED_RETENTION_DAYS:-0}
       KAFKA_BOOTSTRAP_SERVERS: kafka:9092
       POSTGRES_PASSWORD: demo
@@ -48,8 +46,6 @@ services:
     image: retryagain-executor:local
     profiles: [executor]
     environment:
-      RETRYAGAIN_TENANT_ID: ${RETRYAGAIN_TENANT_ID:-00000000-0000-0000-0000-000000000001}
-      RETRYAGAIN_TENANT_DOMAIN: ${RETRYAGAIN_TENANT_DOMAIN:-}
       POSTGRES_PASSWORD: demo
       KAFKA_BOOTSTRAP_SERVERS: kafka:9092
     depends_on:
@@ -60,8 +56,6 @@ services:
   api:
     image: retryagain-receiver:local
     environment:
-      RETRYAGAIN_TENANT_ID: ${RETRYAGAIN_TENANT_ID:-00000000-0000-0000-0000-000000000001}
-      RETRYAGAIN_TENANT_DOMAIN: ${RETRYAGAIN_TENANT_DOMAIN:-}
       RETRYAGAIN_AUTH_ISSUER: ${RETRYAGAIN_AUTH_ISSUER:-}
       RETRYAGAIN_AUTH_AUDIENCE: ${RETRYAGAIN_AUTH_AUDIENCE:-}
       RETRYAGAIN_AUTH_JWKS: ${RETRYAGAIN_AUTH_JWKS:-}
@@ -75,8 +69,6 @@ services:
     image: retryagain-management:local
     profiles: [management, console]
     environment:
-      RETRYAGAIN_TENANT_ID: ${RETRYAGAIN_TENANT_ID:-00000000-0000-0000-0000-000000000001}
-      RETRYAGAIN_TENANT_DOMAIN: ${RETRYAGAIN_TENANT_DOMAIN:-}
       RETRYAGAIN_AUTH_ISSUER: ${RETRYAGAIN_AUTH_ISSUER:-}
       RETRYAGAIN_AUTH_AUDIENCE: ${RETRYAGAIN_AUTH_AUDIENCE:-}
       RETRYAGAIN_AUTH_JWKS: ${RETRYAGAIN_AUTH_JWKS:-}
@@ -95,8 +87,8 @@ services:
     profiles: [console]
     ports: ["127.0.0.1:${CONSOLE_PORT:-4173}:8080"]
     volumes:
-      - ../tenant-console/dist:/usr/share/nginx/html:ro
-      - ../tenant-console/nginx.conf:/etc/nginx/conf.d/default.conf:ro
+      - ../retry-console/dist:/usr/share/nginx/html:ro
+      - ../retry-console/nginx.conf:/etc/nginx/conf.d/default.conf:ro
     depends_on:
       api:
         condition: service_started

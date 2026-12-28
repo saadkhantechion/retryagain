@@ -17,7 +17,6 @@ import java.util.UUID
 class ExecutorSteps extends ScalaDsl with EN:
   When("{int} executor(s) receive(s) the reference with {string}") { (workers: Int, mode: String) =>
     val original = ExecutionRequest(
-      current.currentTenant.tenantId,
       UUID.fromString("cd822836-7745-4ce2-b005-667f5b2721ee"),
       UUID.fromString("459d4063-fbae-41d5-96cf-9b70aa90f311"),
       ScopeName("BillingService"),
@@ -35,7 +34,6 @@ class ExecutorSteps extends ScalaDsl with EN:
       calls <- IO.ref(List.empty[Delivery])
       registry = new ExecutorRegistryDefault:
         override lazy val dataSource = PostgresUtils.dataSource
-        override lazy val tenant     = current.currentTenant
         override lazy val callbackClient = new CallbackClient:
           def deliver(d: Delivery): IO[DeliveryResult] =
             calls.update(d :: _) *> IO.defer {
@@ -57,6 +55,12 @@ class ExecutorSteps extends ScalaDsl with EN:
                     .as(DeliveryResult(DeliveryOutcome.DELIVERED))
                 case "HTTP 200" => IO.pure(DeliveryResult(DeliveryOutcome.DELIVERED, Some(200)))
                 case "HTTP 503" => IO.pure(DeliveryResult(DeliveryOutcome.FAILED, Some(503)))
+                case "noop" =>
+                  val client = new retryagain.executor.CallbackClientDefault:
+                    override lazy val http: java.net.http.HttpClient = sys.error("Unexpected network access")
+                    override lazy val destinations: com.typesafe.config.Config =
+                      sys.error("Unexpected destination lookup")
+                  client.deliver(d)
                 case "accepted" => IO.pure(DeliveryResult(DeliveryOutcome.DELIVERED))
             }
       _        <- IO.parSequenceN(workers)(List.fill(workers)(registry.executor.execute(request)))

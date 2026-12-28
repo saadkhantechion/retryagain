@@ -3,7 +3,6 @@ set -euo pipefail
 cd "$(dirname "$0")/../scala-services"
 export LOCAL_SENDER_SERVICE=Billing RECEIVER_PORT=0
 source ../scripts/demo-auth.sh
-export RETRYAGAIN_TENANT_ID=00000000-0000-0000-0000-000000000001
 export COMPOSE_PROJECT_NAME=console-$(uuidgen | tr '[:upper:]' '[:lower:]')
 export MANAGEMENT_PORT=0
 export CONSOLE_PORT=${CONSOLE_PORT:-4173}
@@ -12,7 +11,7 @@ trap 'stack down -v' EXIT
 trap 'exit 130' INT
 trap 'exit 143' TERM
 stack up -d --wait --wait-timeout 120 console
-stack exec -T -e PGOPTIONS=-csearch_path=tenant_00000000000000000000000000000001 db psql -U postgres -v ON_ERROR_STOP=1 <<'SQL'
+stack exec -T -e PGOPTIONS=-csearch_path=retryagain db psql -U postgres -v ON_ERROR_STOP=1 <<'SQL'
 INSERT INTO schedulers(name,running) VALUES ('Billing retries',true),('Fulfillment',false);
 INSERT INTO callbacks(name,endpoint) VALUES
 ('Invoice webhook','{"http":{"url":"https://billing.example.com/retry"}}'),

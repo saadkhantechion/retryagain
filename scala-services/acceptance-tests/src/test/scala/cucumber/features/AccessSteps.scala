@@ -9,12 +9,10 @@ class AccessSteps extends ScalaDsl with EN:
   Given("the API caller uses {string} credentials") { (identity: String) =>
     current.cognito = identity.startsWith("pool ")
     val header = identity match
-      case "missing" | "pool missing"   => None
-      case "malformed" => Some("Bearer invalid")
-      case other       => Some(TestAccess.header(other, Some(current.currentTenant.tenantId.toString)))
-    List(current.management, current.platform, current.receiver).foreach { exchange =>
-      if identity == "platform admin" then
-        exchange.request.headers = exchange.request.headers.updated("Host", "admin.retryagain.test")
+      case "missing" | "pool missing" => None
+      case "malformed"                => Some("Bearer invalid")
+      case other                      => Some(TestAccess.header(other))
+    List(current.management, current.receiver).foreach { exchange =>
       exchange.request.headers = (exchange.request.headers - "Authorization") ++ header.map("Authorization" -> _)
     }
   }
@@ -23,7 +21,6 @@ class AccessSteps extends ScalaDsl with EN:
     import cats.effect.unsafe.implicits.global
     val repository = new retryagain.common.RetentionRepositoryDefault:
       override lazy val database = cucumber.utils.PostgresUtils.database
-      override lazy val tenant   = current.currentTenant
     current.redacted = Some(repository.redactResolved(java.time.Instant.parse(cutoff), 1).unsafeRunSync())
   }
 

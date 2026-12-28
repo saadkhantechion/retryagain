@@ -77,7 +77,7 @@ token(new, 401)
 call("/local/test-token", 403, {"clientId": client})
 change("ENABLE", 4)
 print("Secret overlap, stale revision, retirement and disable verified")
-subprocess.run(["docker", "compose", "-f", "../local-saas-compose.yaml", "kill", "-s", "SIGUSR2",
+subprocess.run(["docker", "compose", "-f", "../local-compose.yaml", "kill", "-s", "SIGUSR2",
                 "local-issuer"], cwd="scala-services", check=True)
 time.sleep(6)
 renewed = token(new)
@@ -85,8 +85,8 @@ assert first.split(".")[0] != renewed.split(".")[0]
 submit(renewed, "Refunds")
 submit(first, "Invoices")
 listing = call(path, 200)
-assert listing["clients"][0]["lastIssuedAt"]
+assert next(c for c in listing["clients"] if c["clientId"] == client)["lastIssuedAt"]
 assert old not in json.dumps(listing) and new not in json.dumps(listing)
-assert [e["action"] for e in listing["events"]] == ["ENABLE","DISABLE","RETIRE","ROTATE","GENERATE_TOKEN","REGISTER"]
+assert [e["action"] for e in listing["events"] if e["clientId"] == client] == ["ENABLE","DISABLE","RETIRE","ROTATE","GENERATE_TOKEN","REGISTER"]
 assert all(e["actor"] == "demo" for e in listing["events"])
 print("Signing key rotation, old token overlap, renewal, audit and secret omission verified")

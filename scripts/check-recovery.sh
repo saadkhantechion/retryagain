@@ -1,14 +1,13 @@
 #!/usr/bin/env bash
 set -euo pipefail
 cd "$(dirname "$0")/../scala-services"
-export RETRYAGAIN_TENANT_ID=00000000-0000-0000-0000-000000000001
 export COMPOSE_PROJECT_NAME=recovery-$(uuidgen | tr '[:upper:]' '[:lower:]')
 export DEMO_GROUP=demo-original
 source ../scripts/demo-auth.sh
 stack() {
   docker compose -f compose.yaml -f compose-recovery.yaml --profile scheduler --profile executor --profile management "$@"
 }
-query() { stack exec -T -e PGOPTIONS=-csearch_path=tenant_00000000000000000000000000000001 db psql -U postgres -At -v ON_ERROR_STOP=1 -c "$1"; }
+query() { stack exec -T -e PGOPTIONS=-csearch_path=retryagain db psql -U postgres -At -v ON_ERROR_STOP=1 -c "$1"; }
 billing() { stack exec -T billing python /app/client.py "$@"; }
 cleanup() {
   result=$?
@@ -40,7 +39,18 @@ await_count "retry_attempts a join retry_management r using(retry_management_id)
 await_count "retry_attempts where outcome='DELIVERED' and http_status=200" 2
 billing verify
 echo "HTTP 200 alone left Restart exhausted. Restarting receiver and workers."
+resolved_snapshot="select t.grp,t.occurred_at,r.revision,r.attempts from transactions t
+  join retry_management r using(service,grp,id)
+  where t.service='Billing' and t.grp in ('Before','During') and t.status='SUCCESS'
+  and r.state='RESOLVED' and r.due is null order by t.grp"
+before=$(query "$resolved_snapshot")
+test "$(query "select count(*) from ($resolved_snapshot) resolved")" = 2
 stack restart api scheduler executor
+billing replay Before
+billing replay During
+billing success Before
+test "$(query "$resolved_snapshot")" = "$before"
+echo "Restart preserved resolved receipts, original success times, revisions and attempt counts."
 billing success Restart
 await_count "retry_management where state='RESOLVED'" 3
 
@@ -59,7 +69,7 @@ awk '$2=="retryagain.execution.v1" && $4==4 && $5==4 && $6==0 {ok=1} END {exit !
 billing verify
 await_count "retry_attempts" 3
 await_count "retry_management where state='RESOLVED'" 3
-stack exec -T -e PGOPTIONS=-csearch_path=tenant_00000000000000000000000000000001 db psql -U postgres -c "select r.grp,t.status,r.state,a.attempt_number,a.outcome,a.http_status,a.started_at,a.completed_at
+stack exec -T -e PGOPTIONS=-csearch_path=retryagain db psql -U postgres -c "select r.grp,t.status,r.state,a.attempt_number,a.outcome,a.http_status,a.started_at,a.completed_at
   from retry_management r join transactions t using(service,grp,id)
   left join retry_attempts a using(retry_management_id) order by r.grp"
 if [[ "${CHECK_OPERATORS:-0}" == 1 ]]; then

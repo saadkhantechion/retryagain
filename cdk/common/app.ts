@@ -2,8 +2,7 @@ import { App } from "aws-cdk-lib";
 import { Component, Layer, loadConfig } from "./config";
 import { PrerequisiteStack } from "./stack";
 import { RuntimeStack } from "./runtime";
-export const root = (component: Component) =>
-  component === "onprem" ? "onprem" : "saas/" + component;
+export const root = (_: Component) => ".";
 export function launch(component: Component, layer: Layer) {
   const app = new App();
   const path =

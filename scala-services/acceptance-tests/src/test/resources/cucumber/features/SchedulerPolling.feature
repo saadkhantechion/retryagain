@@ -93,3 +93,47 @@ Feature: Polling schedulers
     Then retry_management table column "policy_version" = "1"
     Then retry_management table column "interval_snapshot.fixed.intervalSeconds" = "30"
     Then retry_management table column "callback_snapshot.http.url" = "https://billing.example.com"
+
+  Scenario Outline: Respect the registered calendar at <time>
+    Given the follow sql statements
+      """
+      UPDATE retry_management SET calendar_snapshot='{"timeZone":"UTC","weekdays":[4],"opensAt":"11:00","closesAt":"14:00"}';
+      """
+    When 1 scheduler worker poll at "<time>" with batch size 10
+    Then the workers queue <count> <word>
+    Then retry_management table column "state" = "<state>"
+
+    Examples:
+      | time                 | count | word    | state   |
+      | 2026-01-01T10:00:00Z | 0     | retries | PENDING |
+      | 2026-01-01T11:00:00Z | 1     | retry   | QUEUED  |
+      | 2026-01-01T14:00:00Z | 0     | retries | PENDING |
+
+  Scenario: Manual transactions do not enter the automatic outbox
+    Given the follow sql statements
+      """
+      UPDATE retry_management SET state='MANUAL',due=null,interval_snapshot='{"manual":{}}';
+      """
+    When 1 scheduler worker poll at "2026-01-02T11:00:00Z" with batch size 10
+    Then the workers queue 0 retries
+    Then retry_management table column "state" = "MANUAL"
+    Then retry_outbox table has 0 records
+
+  Scenario: Expire a manual transaction even though no release was requested
+    Given the follow sql statements
+      """
+      UPDATE retry_management SET state='MANUAL',due=null,interval_snapshot='{"manual":{}}',expires_at='2026-01-01T11:00:00Z';
+      """
+    When 1 scheduler worker poll at "2026-01-01T11:00:00Z" with batch size 10
+    Then the workers queue 0 retries
+    Then retry_management table column "state" = "EXPIRED"
+    Then retry_outbox table has 0 records
+
+  Scenario: Quarantine persists beyond the deadline
+    Given the follow sql statements
+      """
+      UPDATE retry_management SET state='QUARANTINED',due=null,expires_at='2026-01-01T09:00:00Z';
+      """
+    When 1 scheduler worker poll at "2026-01-01T10:00:00Z" with batch size 10
+    Then the workers queue 0 retries
+    Then retry_management table column "state" = "QUARANTINED"

@@ -1,15 +1,11 @@
 # RetryAgain CDK
 
-Six applications share a locked TypeScript workspace and reusable code in `common/`. Each directory below has its own `src/app.ts` and `config/{dev,prod}.json`.
+Two apps share a TypeScript workspace and common infrastructure code.
 
 | Directory | Make target prefix | Responsibility |
 | --- | --- | --- |
-| saas/platform/prerequisite | saas-platform-prerequisite | Shared VPC and PostgreSQL, platform and migrator resources |
-| saas/platform/runtime | saas-platform-runtime | Platform service, platform console storage and migration task |
-| saas/tenant/prerequisite | saas-tenant-prerequisite | Shared network and database discovery, Kafka and tenant service resources |
-| saas/tenant/runtime | saas-tenant-runtime | Management, receiver, scheduler, executor and tenant console storage |
-| onprem/prerequisite | onprem-prerequisite | Independent network, database, Kafka and service resources |
-| onprem/runtime | onprem-runtime | Customer services, tenant console storage and migration task |
+| prerequisite | onprem-prerequisite | Independent network, database, Kafka and service resources |
+| runtime | onprem-runtime | Customer services, console storage and migration task |
 
 ## Local verification
 
@@ -17,11 +13,7 @@ From the repository root with Node 22 and Docker running, append `-synth` to any
 
 ```sh
 make cdk-test
-make saas-platform-prerequisite-synth ENV=dev
-make saas-tenant-prerequisite-synth ENV=dev
-make saas-platform-runtime-synth ENV=prod
-make saas-tenant-runtime-synth ENV=prod
-make onprem-prerequisite-synth CONFIG=cdk/onprem/prerequisite/config/existing.example.json
+make onprem-prerequisite-synth CONFIG=cdk/prerequisite/config/existing.example.json
 make onprem-runtime-synth ENV=prod
 ```
 
@@ -33,16 +25,15 @@ Copy the matching JSON profile to a private `*.local.json` file. ENV defaults to
 
 For deployment use the same Make prefix with `-deploy CONFIG=/absolute/path/to/profile.local.json`. This requires host Node.js, AWS CLI credentials and a bootstrapped account and region. The wrapper rejects the example account, checks [STS caller identity](https://docs.aws.amazon.com/cli/latest/reference/sts/get-caller-identity.html) and verifies the single synthesized stack, region and account. Direct CDK CLI deployment bypasses the wrapper.
 
-Keep related profiles in the same account, region and environment. Deploy the SaaS platform prerequisite first, then the tenant prerequisite. Match the tenant zone count to the platform. Each runtime consumes its own [Parameter Store contract](runtime-contract/README.md). OnPrem needs only its own prerequisite. Tear down in reverse dependency order.
 
-Use [tenant runtime](saas/tenant/runtime/config/dev.json) for per-service image tags, enabled flags, [Fargate CPU and memory](https://docs.aws.amazon.com/AmazonECS/latest/developerguide/task-cpu-memory-error.html), scaling bounds, identity settings and ingress. Profiles keep startServices false so enabled services have zero desired tasks. Prepare images, database grants, migrations and broker connectivity before startup. Migration task definitions require a separate run. See the [MS14 rollout guide](runtime.md) for image publication, HTTPS, DNS, console assets, migration, CloudWatch dashboards and rollback.
+Use the [runtime profile](runtime/config/dev.json) for sizing, images, identity and ingress. See [rollout](runtime.md).
 
 ## Customer inputs
 
-Compare [created resources](onprem/prerequisite/config/prod.json) with [imported resources](onprem/prerequisite/config/existing.example.json). Replace each network, postgres or kafka object independently. Platform owns network and postgres for SaaS. [Tenant](saas/tenant/prerequisite/config/dev.json) uses shared mode for these and selects Kafka independently.
+Compare [created resources](prerequisite/config/prod.json) with [imported resources](prerequisite/config/existing.example.json). Replace each network, postgres or kafka object independently.
 
 - Existing VPCs require ordered zone, subnet and route table IDs. Verify routing, DNS and available addresses.
-- Existing PostgreSQL requires endpoint details and migration and application login references. The SaaS platform uses a platform login in place of the application login. Allow the service and worker groups as applicable and the shared SaaS database client group and require TLS.
+- Existing PostgreSQL requires endpoint details and separate migration and application login references.
 - Existing Kafka requires brokers and separate producer and consumer secret references. Verify private connectivity and listener permissions.
 
 Imports leave the existing database, Kafka and VPC routing configuration under customer control. The stack creates security groups in the selected VPC. When mixing a new VPC with existing endpoints, arrange private connectivity, DNS and ingress rules separately. Keep credentials in the deployment region and account. Customer-managed encryption keys need appropriate key policies and scoped decrypt grants before use. Verify access before runtime rollout.
@@ -59,13 +50,13 @@ Imports leave the existing database, Kafka and VPC routing configuration under c
 | Encrypted broker data per host | 30 GiB gp3 | 200 GiB gp3 |
 | Component log retention | 1 week | 3 months |
 
-These are initial sizing assumptions for validation. The generated VPC uses 10.42.0.0/16. Each zone has public, private egress and isolated data subnets. Run tasks without public IPs. Service and worker groups and the shared SaaS database client group can reach the generated database on 5432. The workers can reach broker port 9094. Broker-to-broker traffic also uses 9095. The stack creates no public API ingress. Review default outbound access for customer callback and identity-provider requirements before rollout.
+These are initial sizing assumptions for validation. The generated VPC uses 10.42.0.0/16. Each zone has public, private egress and isolated data subnets. Run tasks without public IPs. Service and worker groups can reach the generated database on 5432. The workers can reach broker port 9094. Broker-to-broker traffic also uses 9095. The stack creates no public API ingress. Review default outbound access for customer callback and identity-provider requirements before rollout.
 
 ## Database and credentials
 
 New RDS instances enforce TLS and use [RDS-managed owner credentials](https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/rds-secrets-manager.html). The owner secret is excluded from all application and migration execution roles. The generated login secrets contain username and password. Generating secrets does not create PostgreSQL users or grant SQL privileges.
 
-Before running Flyway, a database administrator must provision the separate logins from the secret references. Give the migration login ownership and schema creation permissions, grant the application login registry lookup and business DML rights, and scope the optional platform login to registry administration, migration readiness checks and queued publication reset. Include grants for future schemas. Test these grants with the packaged services in MS14. Configure certificate validation with the RDS trust bundle. Keep owner credentials outside the application environment.
+Provision database roles before running Flyway. Grant ra_migrator permission to create the retryagain schema and apply distribution/grants.sql for ra_app after migration.
 
 ## Kafka hosting
 

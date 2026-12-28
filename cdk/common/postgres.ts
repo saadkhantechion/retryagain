@@ -1,4 +1,3 @@
-import { read } from "./parameters";
 import {
   Stack,
   RemovalPolicy,
@@ -12,38 +11,12 @@ import { Network } from "./network";
 export function postgres(stack: Stack, c: Settings, n: Network) {
   const spec = c.postgres;
   if (spec.mode === "existing") return spec;
-  if (spec.mode === "shared") {
-    const reference = (key: string) =>
-      read(stack, spec.parameterPrefix + "/" + key);
-    return {
-      host: reference("PostgresHost"),
-      name: reference("PostgresDatabase"),
-      port: reference("PostgresPort"),
-      applicationSecretArn:
-        spec.applicationSecretArn ??
-        credentials(
-          stack,
-          "ApplicationLogin",
-          "ra_app",
-          c.environment === "prod",
-        ),
-    };
-  }
   const prod = c.environment === "prod";
   const group = new ec2.SecurityGroup(stack, "PostgresGroup", {
     vpc: n.vpc,
     allowAllOutbound: false,
   });
-  for (const client of [
-    n.services,
-    n.workers ??
-      ec2.SecurityGroup.fromSecurityGroupId(
-        stack,
-        "DatabaseSource",
-        n.dbClient!,
-        { mutable: false },
-      ),
-  ])
+  for (const client of [n.services, n.workers])
     group.addIngressRule(client, ec2.Port.tcp(5432));
   const subnets = new rds.CfnDBSubnetGroup(stack, "DatabaseSubnets", {
     dbSubnetGroupDescription: "Isolated PostgreSQL subnets",
@@ -82,20 +55,18 @@ export function postgres(stack: Stack, c: Settings, n: Network) {
     host: db.attrEndpointAddress,
     port: 5432,
     name: "retryagain",
-    applicationSecretArn:
-      c.component === "platform"
-        ? undefined
-        : credentials(stack, "ApplicationLogin", "ra_app", prod),
+    applicationSecretArn: credentials(
+      stack,
+      "ApplicationLogin",
+      "ra_app",
+      prod,
+    ),
     migrationSecretArn: credentials(
       stack,
       "MigrationLogin",
       "ra_migrator",
       prod,
     ),
-    platformSecretArn:
-      c.component === "platform"
-        ? credentials(stack, "PlatformLogin", "ra_platform", prod)
-        : undefined,
     ownerSecretArn: db.attrMasterUserSecretSecretArn,
   };
 }

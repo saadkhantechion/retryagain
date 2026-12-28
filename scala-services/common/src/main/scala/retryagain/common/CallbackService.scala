@@ -11,3 +11,5 @@ trait CallbackService:
   def listCallbacks(): IO[List[CallbackResult]]
   def updateCallback(id: UUID, definition: CallbackDefinition): IO[CallbackResult]
   def deleteCallback(id: UUID): IO[Unit]
+  def credentials: IO[List[CallbackCredential]]
+  def testConnection(id: UUID): IO[TestCallbackConnectionOutput]

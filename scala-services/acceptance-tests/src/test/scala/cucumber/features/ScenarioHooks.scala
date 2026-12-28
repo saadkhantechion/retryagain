@@ -9,6 +9,5 @@ class ScenarioHooks extends ScalaDsl:
   Before { (scenario: Scenario) =>
     println(s"Before Scenario : ${scenario.getName}")
     ScenarioState.clear()
-    ScenarioState.current.platformScenario = scenario.getSourceTagNames.contains("@platform")
-    PostgresUtils.truncateTables(scenario.getSourceTagNames.contains("@isolation"))
+    PostgresUtils.truncateTables()
   }

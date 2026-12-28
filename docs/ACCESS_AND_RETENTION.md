@@ -2,7 +2,7 @@
 
 ## Deployment
 
-The receiver, management and optional platform services verify signed OAuth access tokens locally. Each requires the following Typesafe Config settings. Configure the issuer, audience and either a pinned public key or a JWKS URL. The executor and scheduler do not need an API signing key.
+The receiver and management services verify signed OAuth access tokens locally. Each requires the following Typesafe Config settings. Configure the issuer, audience and either a pinned public key or a JWKS URL. The executor and scheduler do not need an API signing key.
 
 | Environment variable | HOCON setting | Value |
 | --- | --- | --- |
@@ -21,7 +21,6 @@ The issuer owns the signing key. In pinned mode restart both APIs to rotate the 
 
 ## Authorization
 
-Business tokens require a signed `tenantId` UUID for an active tenant. Platform tokens must omit this claim. See [tenant routing](multi-tenancy.md#ms12d-request-authentication) for dedicated and shared deployments.
 
 Send one Authorization header with the Bearer scheme. The JWT must use RS256 and typ at+jwt. Supply iss, aud, sub, client_id, jti, iat and exp. The verifier enforces nbf when present and reads a space-separated scope string. Assign service names in the trusted issuer. Do not let callers choose their own service claim. The profile follows [RFC 9068](https://www.rfc-editor.org/rfc/rfc9068.html) and [JWT best practices](https://www.rfc-editor.org/rfc/rfc8725.html).
 
@@ -29,8 +28,7 @@ Send one Authorization header with the Bearer scheme. The JWT must use RS256 and
 | --- | --- |
 | GET /health | Public liveness |
 | POST /transactions | retryagain.submit and a transactionServiceName claim matching the submitted service exactly, for both FAILED and SUCCESS. Includes every group in that service. |
-| /platform/tenants and lifecycle operations | The SaaS platform service requires retryagain.platform and an unbound token. |
-| Tenant management operations | retryagain.manage grants operator access within the verified tenant, including scheduler control. It does not independently grant submission rights. |
+| Management | retryagain.manage grants operator access including scheduler control. Submission requires a separate sender grant. |
 
 Missing and invalid tokens return 401 with a Bearer challenge. Valid tokens without the required scope or service return 403. Authorization precedes repository access. The APIs do not issue credentials. No external identity provider is needed for tests. The JUnit suite signs synthetic tokens in memory. The isolated recovery demo uses Python 3 and OpenSSL to create an ephemeral local issuer with separate operator and sender tokens.
 
@@ -48,9 +46,9 @@ The sweep clears original payload, callback snapshot, metadata, correlation and 
 
 This is logical redaction in PostgreSQL. Configure retention of backups, WAL, Kafka records and attempt history separately. V001 changed during prerelease development. Use a fresh database for this schema and preserve any data you need before replacing a development volume.
 
-## Tenant archive jobs
+## Archive jobs
 
-Open **Archives** in the tenant console using a tenant-bound operator token with `retryagain.manage`. The management service selects the authenticated tenant schema. In dedicated deployments the worker only visits the configured tenant. In shared deployments it polls active tenants and isolates failures between them.
+Open **Archives** using an operator token with retryagain.manage. Jobs run in the management service.
 
 ### What moves
 
@@ -60,7 +58,7 @@ For each eligible transaction, archive_entries records the run and retry identit
 
 Transactions, retry_management, the audit log, payloads and callback snapshots stay in place. The usual recovery detail joins live and archived attempts, so customers do not need to restore an archive to read delivery history. Existing metrics also read both sets. Archiving does not reopen successful transactions, clear sensitive data, move files to object storage or guarantee any reduction in database size. The [payload retention sweep](#resolved-payload-retention) remains independent.
 
-Archive entries, archived history and run records persist until the tenant database is retired. No automatic purge is configured. Include these tables in database backups. If archive tables are lost, restore a consistent tenant database backup into a separate database and verify it before switching applications. Never reinsert archived publications into an active queue to read history.
+Archive entries, archived history and run records persist until the database is retired. No automatic purge is configured. Include these tables in database backups. If archive tables are lost, restore a consistent database backup into a separate database and verify it before switching applications. Never reinsert archived publications into an active queue to read history.
 
 ### Management API
 
@@ -71,14 +69,14 @@ All paths start with `/management/archives`. Write requests with a body use `Con
 | GET | Active run and recent runs, up to 20 total, plus the optional schedule |
 | GET /preview?ageDays=30 | Eligible transaction count and preview cutoff, without writes |
 | POST /runs with `{"ageDays":30}` | HTTP 202 with job ID and fixed cutoff, or 409 for an unfinished run |
-| PUT /schedule with `{"ageDays":30,"everyHours":24}` | Create or update the tenant's single recurring schedule |
+| PUT /schedule with `{"ageDays":30,"everyHours":24}` | Create or update the installation's single recurring schedule |
 | DELETE /schedule | HTTP 204. Leaves an accepted job running |
 
 The next scheduled occurrence is one interval after creation. Changing the interval resets the next occurrence. Changing only the age preserves it. A due schedule advances only when its job has been accepted. Missed intervals coalesce into one job. Disabling the schedule stops future runs.
 
 ### Execution and recovery
 
-The management process owns a background worker. The console can close after an accepted request. `ARCHIVE_POLL_INTERVAL` defaults to 10 seconds and `ARCHIVE_BATCH_SIZE` defaults to 100 transactions per tenant per poll, with a maximum of 1000. These settings are loaded from management application.conf. A partial unique index prevents overlapping jobs. A worker locks the run row for one transaction and other replicas skip a locked run. A full batch leaves the run RUNNING until the next pass checks for more records.
+The management service processes archive jobs in bounded batches. Accepted jobs continue when the browser closes.
 
 A process interruption rolls back the open transaction. The next worker resumes using the stored cutoff and previously committed entries. A detected batch error rolls back to a savepoint, records FAILED with a sanitized message and preserves earlier counts. Resolve the underlying problem and run the archive again. Already committed entries are skipped. Recurring schedules remain enabled. No worker is started by the in-memory HTTP test registry.
 

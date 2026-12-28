@@ -14,7 +14,7 @@ class ManagementSteps extends ScalaDsl with EN:
   Given("the follow sql statements") { (statements: String) =>
     PostgresUtils.executeInsert(statements)
   }
-  Given("callback/policy/scheduler/recovery/client/archive/user payload as")((json: String) =>
+  Given("callback/policy/scheduler/recovery/client/archive/user/alert payload as")((json: String) =>
     current.management.request.payload = json
   )
   Given("ManagementService Http Request Method {word}") { (method: String) =>
@@ -23,6 +23,22 @@ class ManagementSteps extends ScalaDsl with EN:
   Given("ManagementService Http Request Url {string}")((url: String) => current.management.request.url = url)
   Given("ManagementService Http Request Header {word} = {string}") { (key: String, value: String) =>
     current.management.request.headers = current.management.request.headers.updated(key, value)
+  }
+  Given("a bulk retry preview for all matching transactions") { () =>
+    val exchange = current.management
+    exchange.request.url = "/management/bulk-retries/preview"
+    exchange.request.payload = """{"filters":{},"allMatching":true}"""
+    ManagementSteps.registry().routes.use(routes => exchange.invoke(routes.orNotFound)).unsafeRunSync()
+    assert(exchange.response.status == 200, exchange.response.body)
+    val id = JsonPath.parse(exchange.response.body).read[String]("$.previewId")
+    current.bulkId = java.util.UUID.fromString(id)
+    exchange.request.url = s"/management/bulk-retries/$id/confirm"
+    exchange.request.payload = """{"reason":"Service restored"}"""
+  }
+  Given("the bulk retry was already confirmed") { () =>
+    val exchange = current.management
+    ManagementSteps.registry().routes.use(routes => exchange.invoke(routes.orNotFound)).unsafeRunSync()
+    assert(exchange.response.status == 202, exchange.response.body)
   }
   When("I invoke ManagementService Http Request") {
     val registry = ManagementSteps.registry()
@@ -57,6 +73,10 @@ class ManagementSteps extends ScalaDsl with EN:
     val count = PostgresUtils.count(table)
     assert(count == expected, s"Expected $expected rows in $table, found $count")
 
+  Then("the expiry is exactly 24 hours after the intervention") {
+    assert(PostgresUtils.expiryExtended)
+  }
+
   Then("{word} table column {string} = {string}") { (table: String, column: String, expected: String) =>
     val actual = PostgresUtils.field(PostgresUtils.record(table), column).map {
       case DString(value) => value
@@ -80,24 +100,21 @@ class ManagementSteps extends ScalaDsl with EN:
     )
   }
 
-  When("^two operators concurrently invoke the same (ManagementService|PlatformService) request$") {
-    (service: String) =>
-      val (routes, exchangeState) = service match
-        case "ManagementService" => (ManagementSteps.registry().routes, current.management)
-        case "PlatformService"   => (PlatformSteps.registry().routes, current.platform)
-      current.concurrentStatuses = routes
-        .use { api =>
-          val requests = List.fill(2) {
-            val exchange = new cucumber.state.HttpExchange
-            exchange.request.method = exchangeState.request.method
-            exchange.request.headers = exchangeState.request.headers
-            exchange.request.url = exchangeState.request.url
-            exchange.request.payload = exchangeState.request.payload
-            exchange.invoke(api.orNotFound).map(_ => exchange.response.status)
-          }
-          cats.effect.IO.parSequenceN(2)(requests)
+  When("two operators concurrently invoke the same ManagementService request") {
+    val (routes, exchangeState) = (ManagementSteps.registry().routes, current.management)
+    current.concurrentStatuses = routes
+      .use { api =>
+        val requests = List.fill(2) {
+          val exchange = new cucumber.state.HttpExchange
+          exchange.request.method = exchangeState.request.method
+          exchange.request.headers = exchangeState.request.headers
+          exchange.request.url = exchangeState.request.url
+          exchange.request.payload = exchangeState.request.payload
+          exchange.invoke(api.orNotFound).map(_ => exchange.response.status)
         }
-        .unsafeRunSync()
+        cats.effect.IO.parSequenceN(2)(requests)
+      }
+      .unsafeRunSync()
   }
 
   Then("the two operators receive status codes {int} and {int}") { (first: Int, second: Int) =>
@@ -106,11 +123,8 @@ class ManagementSteps extends ScalaDsl with EN:
 
 object ManagementSteps:
   def registry(): ManagementRegistryDefault =
-    val scope = retryagain.common.RequestTenant.create.unsafeRunSync()
     new ManagementRegistryDefault:
-      override lazy val access        = retryagain.common.TestAccess.console(current.cognito,platform=false)
-      override lazy val dataSource    = PostgresUtils.dataSource
-      override lazy val tenant        = retryagain.domain.TenantContext.Default
-      override lazy val requestTenant = scope
-      override lazy val tenantAuthorization =
-        retryagain.common.TenantAuthorization.fromRegistry(tenant, current.tenantDomain, tenantRepository)
+      override lazy val connections = new retryagain.transport.CallbackConnectionsDefault:
+        override lazy val destinations = CallbackSecuritySteps.config
+      override lazy val access     = retryagain.common.TestAccess.console(current.cognito)
+      override lazy val dataSource = PostgresUtils.dataSource

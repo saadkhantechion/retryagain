@@ -25,9 +25,19 @@ disk=/dev/disk/by-id/nvme-Amazon_Elastic_Block_Store_${VOLUME/-/}
 [[ -b $disk && $(lsblk -dn -o SERIAL "$disk") == "${VOLUME/-/}" ]]
 if ! mountpoint -q /mnt/kafka; then
   if [[ -z $(lsblk -dn -o FSTYPE "$disk") ]]; then
-    signatures=$(wipefs --noheadings -o TYPE "$disk")
+    signatures=$(wipefs --noheadings --output TYPE "$disk")
     [[ -z $signatures && $(lsblk -nr "$disk" | wc -l) == 1 ]]
-    cmp -n 1048576 "$disk" /dev/zero
+    # Some new encrypted EBS devices return nonzero bytes. Require explicit
+    # one-use authorization for that exact volume after independent verification.
+    permit=/run/retryagain-initialize-volume
+    if cmp -s -n 1048576 "$disk" /dev/zero; then
+      :
+    else
+      [[ $? == 1 ]] # Never authorize an I/O error.
+      [[ -f $permit && ! -L $permit && $(stat -c %u:%a "$permit") == 0:600 ]]
+      [[ $(cat "$permit") == "$VOLUME" ]]
+      rm -- "$permit"
+    fi
     mkfs.xfs "$disk"
   fi
   [[ $(blkid -s TYPE -o value "$disk") == xfs ]]

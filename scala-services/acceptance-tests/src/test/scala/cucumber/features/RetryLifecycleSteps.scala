@@ -16,7 +16,6 @@ class RetryLifecycleSteps extends ScalaDsl with EN:
     (id: String, timestamp: String, limit: Int) =>
       val lifecycle = new SchedulerRegistryDefault:
         override lazy val dataSource = PostgresUtils.dataSource
-        override lazy val tenant     = current.currentTenant
       current.closedRetries =
         Some(lifecycle.service.closeIneligible(UUID.fromString(id), Instant.parse(timestamp), limit).unsafeRunSync())
   }

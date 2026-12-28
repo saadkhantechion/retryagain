@@ -27,7 +27,7 @@ test("Manual login requires explicit empty configuration", async () => {
   assert.equal(await discover("/management"), null);
   globalThis.fetch = async () =>
     Response.json({ domain: "http://invalid", clientId: "app" });
-  await assert.rejects(discover("/platform"));
+  await assert.rejects(discover("/management"));
 });
 test("PKCE exchange returns only the access token and consumes state once", async () => {
   await signIn(provider);

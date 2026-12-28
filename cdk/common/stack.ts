@@ -41,7 +41,6 @@ export class PrerequisiteStack extends Stack {
       name: string;
       applicationSecretArn?: string;
       migrationSecretArn?: string;
-      platformSecretArn?: string;
       ownerSecretArn?: string;
     } = postgres(this, c, n);
     const queue = c.kafka ? kafka(this, c, n) : undefined;
@@ -58,25 +57,6 @@ export class PrerequisiteStack extends Stack {
         "PublicSubnetIds",
         n.vpc.publicSubnets.map((s) => s.subnetId).join(","),
       );
-    if (c.network.mode === "shared" && c.network.sharePublicSubnets)
-      out(
-        "network",
-        "PublicSubnetIds",
-        read(this, c.network.parameterPrefix + "/PublicSubnetIds"),
-      );
-    if (c.component !== "onprem") {
-      out(
-        "network",
-        "Zones",
-        n.vpc.privateSubnets.map((s) => s.availabilityZone).join(","),
-      );
-      out(
-        "network",
-        "PrivateRouteTables",
-        n.vpc.privateSubnets.map((s) => s.routeTable.routeTableId).join(","),
-      );
-    }
-    if (n.dbClient) out("network", "DatabaseClientGroupId", n.dbClient);
     out("network", "ServiceSecurityGroupId", n.services.securityGroupId);
     if (n.workers)
       out("network", "WorkerSecurityGroupId", n.workers.securityGroupId);
@@ -85,8 +65,6 @@ export class PrerequisiteStack extends Stack {
     out("postgres", "PostgresPort", String(db.port));
     if (db.applicationSecretArn)
       runtime("ApplicationSecretArn", db.applicationSecretArn);
-    if (db.platformSecretArn)
-      runtime("PlatformSecretArn", db.platformSecretArn);
     if (db.migrationSecretArn)
       runtime("MigrationSecretArn", db.migrationSecretArn);
     if (db.ownerSecretArn)
@@ -111,17 +89,19 @@ export class PrerequisiteStack extends Stack {
         );
       }
     }
+    const logins: Record<string, string> =
+      queue && "workerLogins" in queue ? (queue.workerLogins ?? {}) : {};
+    for (const [key, arn] of Object.entries(logins))
+      runtime(key + "KafkaSecretArn", arn);
     const removal = prod ? RemovalPolicy.RETAIN : RemovalPolicy.DESTROY;
-    const components =
-      c.component === "platform"
-        ? ["Migrator", "Platform"]
-        : [
-            ...(c.component === "onprem" ? ["Migrator"] : []),
-            "Receiver",
-            "Management",
-            "Scheduler",
-            "Executor",
-          ];
+    const components = [
+      "Migrator",
+      "Receiver",
+      "Management",
+      "Scheduler",
+      "Executor",
+      ...Object.keys(logins).filter((k) => k !== "Receiver"),
+    ];
     for (const name of components) {
       const repository = new ecr.Repository(this, name + "Images", {
         imageScanOnPush: true,
@@ -148,12 +128,9 @@ export class PrerequisiteStack extends Stack {
         }),
       );
       const secrets: string[] = [
-        name === "Migrator"
-          ? db.migrationSecretArn!
-          : name === "Platform"
-            ? db.platformSecretArn!
-            : db.applicationSecretArn!,
+        name === "Migrator" ? db.migrationSecretArn! : db.applicationSecretArn!,
       ];
+      if (logins[name]) secrets.push(logins[name]);
       if (name === "Scheduler") secrets.push(queue!.producerSecretArn);
       if (name === "Executor") secrets.push(queue!.consumerSecretArn);
       execution.addToPolicy(

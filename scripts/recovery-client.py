@@ -36,15 +36,18 @@ def scope(group):
     return {"transactionServiceName": "Billing", "transactionGroupName": group}
 
 
-def report(group, success=False):
+def report(group, success=False, replay=False):
     event = dict(scope(group), transactionUUID=IDS[group], contractVersion="1.0",
                  transactionStatus="SUCCESS" if success else "FAILED",
                  transactionTimestamp=datetime.datetime.now(datetime.UTC).strftime("%Y-%m-%dT%H:%M:%SZ"))
     event["transactionCorrelationId"] = "invoice-" + group
     if not success:
+        # Preserve the exact original envelope across client and receiver process restarts.
+        event["transactionTimestamp"] = "2026-01-01T10:00:00Z"
         event["transactionPayload"] = "synthetic invoice"
-    receipt = request("http://api:8080/transactions", event, 200 if success else 202, text=True)
-    assert receipt == ("RESOLVED" if success else "PENDING"), receipt
+    resolved = success or replay
+    receipt = request("http://api:8080/transactions", event, 200 if resolved else 202, text=True)
+    assert receipt == ("RESOLVED" if resolved else "PENDING"), receipt
     print(group, event["transactionStatus"], receipt)
 
 
@@ -180,6 +183,9 @@ if __name__ == "__main__":
             print(json.dumps(request("http://management:8081/management/metrics", None, 200, "GET")))
         case "register":
             register()
+        case "replay":
+            wait_for_api()
+            report(sys.argv[2], replay=True)
         case "success":
             wait_for_api()
             report(sys.argv[2], success=True)

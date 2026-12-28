@@ -1,10 +1,9 @@
-// Only mounted by local-saas-compose. The private key never leaves this process.
+// Only mounted by local-compose. The private key never leaves this process.
 import { generateKeyPairSync, randomUUID, sign } from "node:crypto";
 import { directory } from "./local-clients.mjs";
 import { createServer } from "node:http";
 import { writeFileSync } from "node:fs";
 
-const tenantId = (process.env.RETRYAGAIN_TENANT_ID || "00000000-0000-0000-0000-000000000001").toLowerCase();
 const enabled = process.env.MODE === "demo";
 const keypair = () => ({...generateKeyPairSync("rsa", {modulusLength:2048}), kid:randomUUID()});
 let keys = enabled && keypair();
@@ -15,29 +14,34 @@ if (enabled) process.on("SIGUSR2", () => {
   published.push(jwk());
 });
 const encode = value => Buffer.from(JSON.stringify(value)).toString("base64url");
-function issue(service, clientId = "local-console", platform = false, tenant = tenantId) {
+function issue(service, clientId = "local-console") {
   if (!service && clientId !== "local-console") throw Error("Missing service");
   const iat = Math.floor(Date.now() / 1000);
   const claims = {
     iss: "https://demo.invalid", aud: "retryagain-demo", sub: clientId === "local-console" ? "demo" : clientId,
     client_id: clientId, jti: randomUUID(), iat, exp: iat + 900,
-    scope: service ? "retryagain.submit" : platform ? "retryagain.platform" : "retryagain.manage retryagain.clients retryagain.users",
-    tenantId: platform ? undefined : tenant,
+    scope: service ? "retryagain.submit" : "retryagain.manage retryagain.clients retryagain.users",
     transactionServiceName: service
   };
   const body = encode({alg: "RS256", typ: "at+jwt",kid:keys.kid}) + "." + encode(claims);
   return body + "." + sign("sha256", Buffer.from(body), keys.privateKey).toString("base64url");
 }
 const admin = enabled && randomUUID();
-const clients = enabled && directory(issue, admin, tenantId);
-const operator = enabled && issue();
-const deadline = enabled && JSON.parse(Buffer.from(operator.split(".")[1], "base64url")).exp;
+const clients = enabled && directory(issue, admin);
+let operator = enabled && issue();
+let deadline = enabled && JSON.parse(Buffer.from(operator.split(".")[1], "base64url")).exp;
 if (enabled) {
   const save = (file, data) => writeFileSync("/run/local/" + file, data, {mode: 0o600});
   save("admin", admin);
   save("public", keys.publicKey.export({type:"spki", format:"der"}).toString("base64"));
   save("operator", operator);
-  save("platform", issue(undefined, "local-console", true));
+  // Renew expired credentials inside the container. No public operator-token endpoint.
+  setInterval(() => {
+    if (Date.now() < deadline * 1000) return;
+    operator = issue();
+    deadline = JSON.parse(Buffer.from(operator.split(".")[1], "base64url")).exp;
+    save("operator",operator);
+  },1000).unref();
   save("sender", issue(process.env.LOCAL_SENDER_SERVICE || "Billing"));
 }
 createServer(async (req, res) => {

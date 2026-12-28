@@ -47,6 +47,15 @@ export function kafka(stack: Stack, c: Settings, n: Network) {
     );
     return resource.ref;
   }
+  const workerLogins = spec.enableWorkers
+    ? {
+        KafkaReceiver: secret("IngressLogin"),
+        BulkRetryWorker: secret("BulkLogin"),
+        Receiver: secret("PublisherLogin"),
+      }
+    : undefined;
+  if (workerLogins)
+    group.addIngressRule(n.services, ec2.Port.tcp(9094), "Ingress publisher");
   const identity = secret("BrokerIdentity");
   const producerSecretArn = secret("ProducerLogin");
   const consumerSecretArn = secret("ConsumerLogin");
@@ -69,8 +78,13 @@ export function kafka(stack: Stack, c: Settings, n: Network) {
             ]
           : ["secretsmanager:GetSecretValue"],
         resources: primary
-          ? [identity, producerSecretArn, consumerSecretArn]
-          : [identity],
+          ? [
+              identity,
+              producerSecretArn,
+              consumerSecretArn,
+              ...Object.values(workerLogins ?? {}),
+            ]
+          : [identity, ...Object.values(workerLogins ?? {})],
       }),
     );
     role.addToPolicy(
@@ -152,6 +166,13 @@ export function kafka(stack: Stack, c: Settings, n: Network) {
         REGION: c.aws.region,
         NODE: i + 1,
         VOLUME: data.ref,
+        ...(workerLogins
+          ? {
+              INGRESS_ARN: workerLogins.KafkaReceiver,
+              BULK_ARN: workerLogins.BulkRetryWorker,
+              PUBLISHER_ARN: workerLogins.Receiver,
+            }
+          : {}),
         LABEL: label,
         IDENTITY: identity,
         PRODUCER_ARN: producerSecretArn,
@@ -202,6 +223,7 @@ export function kafka(stack: Stack, c: Settings, n: Network) {
     });
   return {
     brokers,
+    workerLogins,
     producerSecretArn,
     consumerSecretArn,
   };

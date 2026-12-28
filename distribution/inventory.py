@@ -76,7 +76,7 @@ for jar in sorted((out/"images").rglob("*.jar")):
             if re.search(r"(^|/)(license|notice|copying)([.-].*)?$",entry,re.I) and not entry.endswith("/"):
                 (notices/(jar.stem+"-"+str(index)+".txt")).write_bytes(z.read(entry))
 
-ui = root/"tenant-console"
+ui = root/"retry-console"
 for path, info in sorted(json.loads((ui/"package-lock.json").read_text())["packages"].items()):
     if not path or info.get("dev"):
         continue

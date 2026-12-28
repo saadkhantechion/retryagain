@@ -7,7 +7,7 @@ import { parse, loadConfig } from "../common/config";
 import { PrerequisiteStack } from "../common/stack";
 
 const existing = JSON.parse(
-  readFileSync("onprem/prerequisite/config/existing.example.json", "utf8"),
+  readFileSync("prerequisite/config/existing.example.json", "utf8"),
 );
 const context = JSON.parse(readFileSync("cdk.json", "utf8")).context;
 function synth(input: unknown) {
@@ -30,7 +30,7 @@ for (const stage of ["dev", "prod"]) {
         const defaults = loadConfig(
           "onprem",
           "prerequisite",
-          "onprem/prerequisite/config/" + stage + ".json",
+          "prerequisite/config/" + stage + ".json",
         );
         const { stack, template: t } = synth({
           ...defaults,

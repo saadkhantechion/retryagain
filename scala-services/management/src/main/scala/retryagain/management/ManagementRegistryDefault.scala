@@ -11,33 +11,39 @@ import retryagain.smithy.api.scheduler.SchedulerApi
 import retryagain.smithy.api.scheduler.SchedulerControlApi
 import smithy4s.http4s.SimpleRestJsonBuilder
 
-trait ManagementRegistryDefault extends ManagementRegistry with retryagain.common.TenantRegistryBindings:
+trait ManagementRegistryDefault extends ManagementRegistry with retryagain.common.DatabaseBindings:
   self =>
-  lazy val requestTenant: retryagain.common.RequestTenant
-  lazy val tenantAuthorization: retryagain.common.TenantAuthorization =
-    retryagain.common.TenantAuthorization.configured(tenant, tenantRepository)
-  private lazy val scopedDatabase = database.forRequest(requestTenant)
-  lazy val access: AccessControl  = AccessControl.console(platform = false)
+  lazy val access: AccessControl = AccessControl.console
+
+  override lazy val alertRepository: AlertRepository = new AlertRepositoryDefault:
+    override lazy val database = self.database
+  override lazy val alertService: AlertService = new AlertServiceDefault:
+    override lazy val repository = self.alertRepository
 
   override lazy val directoryRepository: DirectoryRepository = new DirectoryRepositoryDefault:
-    override lazy val database = self.scopedDatabase
+    override lazy val database = self.database
   override lazy val directoryService: DirectoryService = new DirectoryServiceDefault:
     override lazy val repository = self.directoryRepository
   override lazy val archiveRepository: ArchiveRepository = new ArchiveRepositoryDefault:
-    override lazy val database = self.scopedDatabase
+    override lazy val database = self.database
   override lazy val archiveService: ArchiveService = new ArchiveServiceDefault:
     override lazy val repository = self.archiveRepository
   override lazy val archiveBatchRepository: ArchiveBatchRepository = new ArchiveBatchRepositoryDefault:
     override lazy val database = self.database
 
   override lazy val callbackRepository: CallbackRepository = new CallbackRepositoryDefault:
-    override lazy val database = self.scopedDatabase
+    override lazy val database = self.database
 
   override lazy val policyRepository: PolicyRepository = new PolicyRepositoryDefault:
-    override lazy val database = self.scopedDatabase
+    override lazy val database = self.database
+
+  override lazy val connections: CallbackConnections = new retryagain.transport.CallbackConnectionsDefault:
+    override lazy val destinations =
+      com.typesafe.config.ConfigFactory.load().getConfig("retryagain.executor.destinations")
 
   override lazy val callbackService: CallbackService = new CallbackServiceDefault:
-    override lazy val repository = self.callbackRepository
+    override lazy val repository  = self.callbackRepository
+    override lazy val connections = self.connections
 
   override lazy val policyService: PolicyService = new PolicyServiceDefault:
     override lazy val repository = self.policyRepository
@@ -50,7 +56,7 @@ trait ManagementRegistryDefault extends ManagementRegistry with retryagain.commo
     override lazy val service = self.policyService
 
   override lazy val schedulerRepository: SchedulerRepository = new SchedulerRepositoryDefault:
-    override lazy val database = self.scopedDatabase
+    override lazy val database = self.database
 
   override lazy val schedulerService: SchedulerService = new SchedulerServiceDefault:
     override lazy val repository = self.schedulerRepository
@@ -62,22 +68,22 @@ trait ManagementRegistryDefault extends ManagementRegistry with retryagain.commo
     override lazy val service = self.schedulerService
 
   override lazy val recoveryRepository: RecoveryRepository = new RecoveryRepositoryDefault:
-    override lazy val database = self.scopedDatabase
+    override lazy val database = self.database
   override lazy val recoveryService: RecoveryService = new RecoveryServiceDefault:
     override lazy val repository = self.recoveryRepository
 
-  override lazy val apiClientRepository: ApiClientRepository = new ApiClientRepositoryDefault:
-    override lazy val requestTenant = self.requestTenant
+  override lazy val apiClientRepository: ApiClientRepository = new ApiClientRepositoryDefault {}
   override lazy val apiClientService: ApiClientService = new ApiClientServiceDefault:
     override lazy val repository = self.apiClientRepository
 
-  override lazy val tenantRepository: TenantRepository = new TenantRepositoryDefault:
-    override lazy val dataSource = self.dataSource
   override lazy val routes: Resource[IO, HttpRoutes[IO]] =
     for
       actor  <- Resource.eval(cats.effect.IOLocal(Option.empty[String]))
       rights <- Resource.eval(cats.effect.IOLocal(Set.empty[String]))
       currentActor = actor
+      alertApi = new AlertApiDefault:
+        override lazy val service = self.alertService
+      alerts <- SimpleRestJsonBuilder.routes(alertApi).resource
       directoryApi = new DirectoryApiDefault:
         override lazy val service     = self.directoryService
         override lazy val actor       = currentActor
@@ -92,8 +98,9 @@ trait ManagementRegistryDefault extends ManagementRegistry with retryagain.commo
         override lazy val subject = actor
       clients <- SimpleRestJsonBuilder.routes(clientsApi).resource
       recoveryApi = new RecoveryApiDefault:
-        override lazy val service = self.recoveryService
-        override lazy val subject = actor
+        override lazy val permissions = rights
+        override lazy val service     = self.recoveryService
+        override lazy val subject     = actor
       recovery   <- SimpleRestJsonBuilder.routes(recoveryApi).resource
       callbacks  <- SimpleRestJsonBuilder.routes(callbackApi).resource
       policies   <- SimpleRestJsonBuilder.routes(policyApi).resource
@@ -103,11 +110,11 @@ trait ManagementRegistryDefault extends ManagementRegistry with retryagain.commo
       val admin         = ManagementVersion(clients).orNotFound
       val authenticated = access
       val api = ManagementVersion(
-        directory <+> callbacks <+> policies <+> schedulers <+> control <+> recovery <+> archives
+        directory <+> callbacks <+> policies <+> schedulers <+> control <+> recovery <+> archives <+> alerts
       ).orNotFound
       authenticated.login("/management/login") <+> HttpRoutes.of[IO] { case request =>
         authenticated.authorize(request, "retryagain.manage") { grant =>
-          val run = tenantAuthorization.business(request, grant, requestTenant) {
+          val run = IO.defer {
             directoryService.permissions(grant).flatMap { allowed =>
               val resource = request.uri.path.segments.map(_.decoded()).filter(_.nonEmpty).take(2)
               val permission = resource match

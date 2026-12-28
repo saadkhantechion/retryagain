@@ -21,10 +21,10 @@ import java.security.KeyFactory
 import java.security.interfaces.RSAPublicKey
 import java.security.spec.X509EncodedKeySpec
 import java.time.Instant
-import java.util.{Base64, UUID}
+import java.util.Base64
 import scala.util.Try
 
-final case class AccessGrant(subject: String, scopes: Set[String], service: Option[String], tenantId: Option[UUID])
+final case class AccessGrant(subject: String, scopes: Set[String], service: Option[String])
 
 final class AccessControl private (
     issuer: String,
@@ -55,7 +55,7 @@ final class AccessControl private (
           require(Option(claims.getNotBeforeTime).forall(date => !date.toInstant.isAfter(now)))
           require(!claims.getSubject.isBlank)
           profile match
-            case Some(provider)       => provider.grant(claims)
+            case Some(provider) => provider.grant(claims)
             case None =>
               require(claims.getAudience.contains(audience))
               require(
@@ -65,12 +65,7 @@ final class AccessControl private (
               AccessGrant(
                 claims.getSubject,
                 scopes,
-                Option(claims.getStringClaim("transactionServiceName")).filterNot(_.isBlank),
-                Option(claims.getStringClaim("tenantId")).map { value =>
-                  val id = UUID.fromString(value)
-                  require(value.equalsIgnoreCase(id.toString))
-                  id
-                }
+                Option(claims.getStringClaim("transactionServiceName")).filterNot(_.isBlank)
               )
         }.toOption
       case _ => None
@@ -104,8 +99,8 @@ final class AccessControl private (
     }
 
 object AccessControl:
-  def console(platform: Boolean): AccessControl =
-    Cognito.configured(platform) match
+  def console: AccessControl =
+    Cognito.configured match
       case None    => configured
       case Some(p) => remote(p.issuer, p.clientId, URI.create(p.issuer + "/.well-known/jwks.json"), Some(p))
 
@@ -116,12 +111,10 @@ object AccessControl:
     val conf = ConfigFactory.load()
     val auth = conf.getConfig("retryagain.auth")
     if auth.hasPath("sender-service") then
-      require(conf.getString("retryagain.tenant-domain").isEmpty)
       val sender = CognitoSender(
         auth.getString("issuer"),
         auth.getString("audience"),
-        auth.getString("sender-service"),
-        UUID.fromString(conf.getString("retryagain.tenant-id"))
+        auth.getString("sender-service")
       )
       remote(sender.issuer, sender.clientId, URI.create(sender.issuer + "/.well-known/jwks.json"), Some(sender))
     else configured

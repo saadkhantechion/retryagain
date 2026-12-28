@@ -12,7 +12,7 @@ out.mkdir(parents=True)
 for name in ("retryagain", "init.sql","grants.sql"):
     shutil.copy2(root/"distribution"/name,out/name)
 (out/"compose.yaml").write_text((root/"distribution/compose.yaml").read_text().replace("@VERSION@",version))
-for name in ("migrator","scheduler","executor","receiver","management"):
+for name in ("migrator","scheduler","executor","receiver","management","bulk-retry-worker","kafka-receiver"):
     stage, = [Path(line[7:]) for line in Path(log).read_text().splitlines()
               if line.startswith("[info] /") and line.endswith("/"+name+"/docker/stage")]
     dest = out/"images"/name
@@ -24,17 +24,17 @@ for name in ("migrator","scheduler","executor","receiver","management"):
         shutil.copytree(stage/part,dest/part)
     assert len(list(dest.glob("*/opt/docker/bin/retryagain-"+name))) == 1
     assert not list(dest.rglob("*.pem"))
-shutil.copytree(root/"tenant-console/dist",out/"tenant-console/dist")
-shutil.copy2(root/"tenant-console/nginx.conf",out/"tenant-console")
+shutil.copytree(root/"retry-console/dist",out/"retry-console/dist")
+shutil.copy2(root/"retry-console/nginx.conf",out/"retry-console")
 # Customer distribution contains only the OnPrem entry points.
-for folder,pattern in (("common","*.ts"),("common","*.sh"),("onprem","*/src/app.ts"),("onprem","*/config/dev.json"),("onprem","*/config/prod.json"),("onprem","*/config/existing.example.json"),("runtime-contract","README.md")):
+for folder,pattern in (("common","*.ts"),("common","*.sh"),(".","*/src/app.ts"),(".","*/config/dev.json"),(".","*/config/prod.json"),(".","*/config/existing.example.json"),(".","runtime/config/cloudfront.example.json"),("runtime-contract","README.md")):
     for src in (root/"cdk"/folder).glob(pattern):
         dest=out/src.relative_to(root)
         dest.parent.mkdir(parents=True,exist_ok=True)
         shutil.copy2(src,dest)
-for item in ("cdk.json","package.json","package-lock.json","tsconfig.json","run.sh","runtime.md","README.md","kafka.md"):
+for item in ("identity.ts","preflight.ts","MS21.md","cdk.json","package.json","package-lock.json","tsconfig.json","run.sh","runtime.md","README.md","kafka.md"):
     shutil.copy2(root/"cdk"/item,out/"cdk"/item)
-for path in (out/"cdk/onprem/runtime/config").glob("*.json"):
+for path in (out/"cdk/runtime/config").glob("*.json"):
     config=json.loads(path.read_text())
     for service in [*config["services"].values(),config["migration"]]:
         service["imageTag"]=version

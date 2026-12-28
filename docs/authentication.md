@@ -35,11 +35,11 @@ sequenceDiagram
     C->>IdP: Obtain another access token before expiry
 ~~~
 
-The issuer derives the service claim from the administrator's mapping. Clients cannot choose it in a token request. Configure RS256, at+jwt, issuer, audience, subject, client_id, jti, iat, exp, scope, tenantId and transactionServiceName. Derive tenantId from the application registration. See [tenant authentication](multi-tenancy.md#ms12d-request-authentication). Verify nbf when present. Both APIs accept a pinned public key or a configured JWKS URL. The URL comes from deployment configuration. Never take it from a token. See [verification settings](ACCESS_AND_RETENTION.md).
+The issuer derives the service claim from the administrator's mapping. Clients cannot choose it in a token request. Configure RS256, at+jwt, issuer, audience, subject, client_id, jti, iat, exp, scope and transactionServiceName.
 
-## API clients in local SaaS
+## API clients in local Docker
 
-1. Run `make localsaas-up` with demo authentication. Sign in with the newly printed operator token. It carries both management and client administration permissions.
+1. Run `make local-up` with demo authentication. Sign in with the newly printed operator token. It carries both management and client administration permissions.
 2. Open **API clients**. Register `billing-app` for `BillingService`. IDs contain letters, digits, underscores and hyphens, start with a letter or digit and have at most 64 characters. The issuer reserves `local-console`. A service assignment is immutable. Disable a client and register a new ID to switch services.
 3. Save the one-time secret in your application secret store before dismissing it. For local testing, the following Python example prompts without echoing it and keeps the bearer token in memory.
 
@@ -70,23 +70,22 @@ All routes require both scopes. POST requests use `application/json; version=1.0
 | POST /management/api-clients | Send clientId and transactionServiceName. HTTP 201 returns client and clientSecret. |
 | POST /management/api-clients/{clientId} | Send action (ROTATE, RETIRE, DISABLE or ENABLE) and current revision. Only ROTATE returns a new secret. Stale or incompatible changes return 409. |
 
-The local provider stores random secret digests, grant metadata and actor-stamped changes in the local-clients Docker volume. Registration and changes replace the local snapshot atomically. This single-process development provider has no production durability guarantee. No private signing key or plaintext client secret is stored in that volume. Restarting with `make localsaas-up` preserves client credentials and replaces the demo signing key. Use `make clients-demo` for an isolated check with two groups, denial for another service, secret and signing key rotation, renewal, audit and disable.
+The local provider stores random secret digests, grant metadata and actor-stamped changes in the local-clients Docker volume. Registration and changes replace the local snapshot atomically. This single-process development provider has no production durability guarantee. No private signing key or plaintext client secret is stored in that volume. Restarting with `make local-up` preserves client credentials and replaces the demo signing key. Use `make clients-demo` for an isolated check with two groups, denial for another service, secret and signing key rotation, renewal, audit and disable.
 
 ## Customer-owned identity providers
 
 Provision applications and rotate their credentials directly in the customer's provider. Configure the issuer, audience, service claim, scopes and verification settings on both APIs. The local OAuth endpoint is disabled in external mode. The management adapter is restricted to the internal demo issuer. With external auth it returns 503 to an authorized client administrator. Direct Keycloak administration and immediate token revocation remain outside this implementation.
 
-For managed deployments, evaluate Keycloak behind the management API. Self-hosted customers may use their own issuer and provision clients there. Keep the provider integration optional and verify claim compatibility. The APIs bind the verified tenant to business queries. [Worker routing](multi-tenancy.md#ms12e-scheduling-and-delivery) carries tenant identity through Kafka and execution. Verify cross-tenant restart recovery before shared hosting.
 
 ## Local development today
 
-Run `make localsaas-up` without external auth settings. Sign in with the printed operator token, open **Submit failure**, prepare a request, then select **Generate test token**. The button fills the sender field without submitting or editing the request. Generate again after changing services. Both types of token last 15 minutes. Run the startup target again and sign in again after operator expiry. Startup rotates the key and invalidates previous tokens.
+Run `make local-up` without external auth settings. Sign in with the printed operator token, open **Submit message**, prepare a request, then select **Generate test token**. The button fills the sender field without submitting or editing the request. Generate again after changing services. Both types of token last 15 minutes. Run the startup target again and sign in again after operator expiry. Startup rotates the key and invalidates previous tokens.
 
-Only the loopback local SaaS console proxies the internal issuer. The test-token helper accepts the current demo operator token, receives only the service name and issues only retryagain.submit. Its RSA private key lives in process memory. The public key and temporary startup tokens are held on container tmpfs. Do not expose this stack outside a trusted development machine. External auth disables issuance. The ordinary console and production APIs have no token-generation route. LOCAL_SENDER_SERVICE only affects the optional sender token printed for command-line use.
+Only the loopback local Docker console proxies the internal issuer. The test-token helper accepts the current demo operator token, receives only the service name and issues only retryagain.submit. Its RSA private key lives in process memory. The public key and temporary startup tokens are held on container tmpfs. Do not expose this stack outside a trusted development machine. External auth disables issuance. The ordinary console and production APIs have no token-generation route. LOCAL_SENDER_SERVICE only affects the optional sender token printed for command-line use.
 
-## Tenant roles
+## User roles
 
-**Users** manages membership in the selected tenant schema. Create the identity in the identity provider first. Use its stable subject (sub), never a password or access token. GET /management/users lists entries. PUT /management/users accepts a complete membership with Content-Type application/json; version=1.0.
+**Users** manages membership in the selected application schema. Create the identity in the identity provider first. Use its stable subject (sub), never a password or access token. GET /management/users lists entries. PUT /management/users accepts a complete membership with Content-Type application/json; version=1.0.
 
 ```json
 {"subject":"example-subject","role":"viewer","enabled":true}
@@ -96,17 +95,17 @@ Only the loopback local SaaS console proxies the internal issuer. The test-token
 | --- | --- |
 | viewer | Read operational data, configuration and version history |
 | operator | Viewer access plus configuration, scheduling, recovery and archive changes |
-| admin | Operator access plus tenant users and API client administration |
+| admin | Operator access plus users and API client administration |
 
-GET /management/me reports effective permissions. A user cannot edit their own membership. The server checks tenant status, hostname and membership on each directory-backed request. Disabling an entry takes effect on the next request. Each tenant trusts one identity provider at a time. Review existing subjects before switching providers.
+GET /management/me reports effective permissions. Users cannot edit their own membership. Directory changes apply on the next request.
 
-In manual mode, tokens with retryagain.manage and retryagain.user use membership checks. Existing signed automation tokens with retryagain.manage alone retain operator rights. Additional retryagain.users and retryagain.clients scopes independently grant their administrative permissions. Directory changes do not revoke these scope-only credentials. The local SaaS demo operator has both administrative scopes. The receiver still requires a separate sender grant.
+In manual mode, tokens with retryagain.manage and retryagain.user use membership checks. Existing signed automation tokens with retryagain.manage alone retain operator rights. Additional retryagain.users and retryagain.clients scopes independently grant their administrative permissions. Directory changes do not revoke these scope-only credentials. The local Docker demo operator has both administrative scopes. The receiver still requires a separate sender grant.
 
 ## Cognito console login
 
-Use an existing Cognito user pool with a separate public app client for each console. Enable authorization code and openid, with no client secret. Register each exact console HTTPS origin with a trailing slash as both callback and logout URL, including each tenant hostname. Allow the API to reach the user pool JWKS endpoint. See the [authorization endpoint](https://docs.aws.amazon.com/cognito/latest/developerguide/authorization-endpoint.html) and [access token claims](https://docs.aws.amazon.com/cognito/latest/developerguide/amazon-cognito-user-pools-using-the-access-token.html).
+Use a public OAuth app client with the exact console HTTPS origin and trailing slash for both callback and logout. Enable authorization code and openid.
 
-Add the following optional cognito object under auth in the relevant CDK runtime JSON. Keep the existing issuer, audience and jwks fields for the sender and other services. Supply the corresponding platform client ID in the platform runtime.
+For an existing Cognito pool, add the following under auth alongside the sender issuer, audience and JWKS settings.
 
 ```json
 {
@@ -118,12 +117,6 @@ Add the following optional cognito object under auth in the relevant CDK runtime
 }
 ```
 
-CDK passes RETRYAGAIN_COGNITO_ISSUER, RETRYAGAIN_COGNITO_DOMAIN and RETRYAGAIN_COGNITO_CLIENT_ID only to management or platform and permits the configured login origin in the ingress connect-src policy. Omit all three for manual login. A custom reverse proxy must allow this origin in connect-src too. The local Compose stack uses manual mode.
+Use retryagain:bootstrap for the initial administrator and retryagain:member for other users. Assign exactly one group per account. Directory entries take precedence over bootstrap access. Provision a second admin before removing bootstrap access.
 
-1. Give the initial tenant administrator the Cognito group retryagain:<tenant-uuid>:bootstrap using the canonical lowercase UUID. This grants admin access only when the subject has no directory entry.
-2. Assign other users retryagain:<tenant-uuid>:member. Use **Users** to add their subjects and choose roles. Establish a second admin before removing bootstrap access. A second admin can register the first admin as a regular directory user.
-3. Give platform administrators retryagain:platform:admin on their platform identity. Each identity must have exactly one retryagain: group. Use separate identities for platform and tenant operations. Group changes require a newly issued token.
-
-The console discovers public settings at /management/login or /platform/login. It uses PKCE with a single-use state and a ten-minute callback window. Only temporary login state goes into session storage. The access token stays in memory and expiry requires sign-in again. Sign out clears the console session and redirects to Cognito logout. Existing access tokens can remain valid until expiry. The API verifies the signature, issuer, time bounds, token_use, client_id and group. With Cognito enabled, the console API accepts only that profile. Cognito login grants no sender permission.
-
-Run node --test scripts/console-login.test.mjs with Node 24 for simulated authorization checks. For live verification, sign in as bootstrap, add a viewer, confirm writes are denied, disable the viewer and check the next request. Verify a different tenant hostname refuses access, then test platform login and logout separately.
+The console discovers its profile from /management/login. It uses PKCE and single-use state with a ten-minute callback window. Tokens stay in memory. The [dedicated pool](../cdk/MS21.md) uses a separate sender client with retryagain/submit bound to the configured service. A console access token cannot submit messages. Test the browser flow with node --test scripts/console-login.test.mjs.

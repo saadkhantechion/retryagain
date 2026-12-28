@@ -11,7 +11,6 @@ import { cloudfront, originPrefixList } from "./cloudfront";
 import { Runtime } from "./config";
 
 const paths: Record<string, string[]> = {
-  Platform: ["/platform/*"],
   Management: ["/management/*"],
   Receiver: ["/transactions"],
   Console: ["/", "/assets/*", "/index.html"],
@@ -103,17 +102,7 @@ export function ingress(
   );
   const hostname = viaCloudFront
     ? cloudfront(stack, lb, listener, cfg.allowedCidrs)
-    : (c.dns!.wildcard ? "*." : c.component === "platform" ? "admin." : "") +
-      c.dns!.domainName;
-  if (c.component === "tenant")
-    new alb.CfnListenerRule(stack, "ReserveAdmin", {
-      listenerArn: listener.ref,
-      priority: 1,
-      conditions: [
-        { field: "host-header", values: ["admin." + c.dns!.domainName] },
-      ],
-      actions: [reject],
-    });
+    : c.dns!.domainName;
   if (!viaCloudFront)
     new dns.CfnRecordSet(stack, "Endpoint", {
       type: "A",

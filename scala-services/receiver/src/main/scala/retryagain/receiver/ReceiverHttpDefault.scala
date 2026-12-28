@@ -22,8 +22,6 @@ import smithy4s.json.Json
 import java.nio.charset.StandardCharsets.UTF_8
 
 trait ReceiverHttpDefault extends ReceiverHttp:
-  lazy val requestTenant: retryagain.common.RequestTenant
-  lazy val tenantAuthorization: retryagain.common.TenantAuthorization
   lazy val access: retryagain.common.AccessControl
   lazy val service: ReceiverService[IO]
   lazy val requestBody: IOLocal[Option[OriginalJson]]
@@ -51,14 +49,16 @@ trait ReceiverHttpDefault extends ReceiverHttp:
           authenticated.authorize(request, "retryagain.submit") { grant =>
             grant.service match
               case None       => IO.pure(Response[IO](Status.Forbidden))
-              case Some(name) => tenantAuthorization.business(request, grant, requestTenant)(submit(request, name, run))
+              case Some(name) => submit(request, name, run)
           }
       }
     }
 
   private def submit(request: org.http4s.Request[IO], name: String, run: HttpApp[IO]): IO[Response[IO]] =
 
-    val submission = request.method == org.http4s.Method.POST && request.uri.path.renderString == "/transactions"
+    val submission = request.method == org.http4s.Method.POST && Set("/transactions", "/transactions/kafka").contains(
+      request.uri.path.renderString
+    )
     val supported = request.contentType.exists { content =>
       val media = content.mediaType
       media

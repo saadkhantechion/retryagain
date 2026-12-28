@@ -19,17 +19,18 @@ object ExecutorMain extends IOApp.Simple:
         .fromAutoCloseable(IO.blocking(HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(5)).build()))
     yield (pool, client)
     resources.use { (pool, client) =>
-      val tenants = retryagain.common.WorkerTenants.configured(pool)
       val callbacks = new CallbackClientDefault:
-        override lazy val shared       = tenants.shared
         override lazy val http         = client
         override lazy val destinations = config.getConfig("destinations")
-      val executor = new TenantExecutor(tenants, callbacks)
+      val registry = new ExecutorRegistryDefault:
+        override lazy val dataSource     = pool
+        override lazy val callbackClient = callbacks
+      val executor = registry.executor
       val consumer = new KafkaExecutionConsumerDefault:
         override lazy val security = config.getConfig("kafka")
-        override lazy val servers = config.getString("kafka.servers")
-        override lazy val group   = config.getString("kafka.group")
-        override lazy val topic   = config.getString("kafka.topic")
+        override lazy val servers  = config.getString("kafka.servers")
+        override lazy val group    = config.getString("kafka.group")
+        override lazy val topic    = config.getString("kafka.topic")
       consumer
         .consume(executor.execute)
         .handleErrorWith { error =>

@@ -1,6 +1,6 @@
-Feature: Tenant roles
+Feature: User roles
   Scenario: Administrator grants an operator role
-    Given the API caller uses "tenant admin" credentials
+    Given the API caller uses "admin" credentials
     Given user payload as
       """
       {"subject":"staff","role":"operator","enabled":true}
@@ -10,13 +10,13 @@ Feature: Tenant roles
     Given ManagementService Http Request Header Content-Type = "application/json; version=1.0"
     When I invoke ManagementService Http Request
     Then I should get ManagementService Http Response StatusCode = 200
-    Then tenant_users table column "changed_by" = "test-user"
-    Then tenant_users table column "role" = "operator"
+    Then app_users table column "changed_by" = "test-user"
+    Then app_users table column "role" = "operator"
 
   Scenario Outline: Directory authorizes each request by active membership
     Given the follow sql statements
       """
-      INSERT INTO tenant_users(subject,role,enabled,changed_by) VALUES ('test-user','<role>',<enabled>,'owner');
+      INSERT INTO app_users(subject,role,enabled,changed_by) VALUES ('test-user','<role>',<enabled>,'owner');
       """
     Given the API caller uses "member" credentials
     Given ManagementService Http Request Method <method>
@@ -33,7 +33,7 @@ Feature: Tenant roles
       | admin    | true    | Get    | users       | 200    |
       | admin    | false   | Get    | callbacks   | 403    |
 
-  Scenario: Unregistered member cannot access the tenant
+  Scenario: Unregistered member cannot access the application
     Given the API caller uses "member" credentials
     Given ManagementService Http Request Method Get
     Given ManagementService Http Request Url "/management/callbacks"
@@ -43,7 +43,7 @@ Feature: Tenant roles
   Scenario: Viewers see read permission in the console
     Given the follow sql statements
       """
-      INSERT INTO tenant_users(subject,role,enabled,changed_by) VALUES ('test-user','viewer',true,'owner');
+      INSERT INTO app_users(subject,role,enabled,changed_by) VALUES ('test-user','viewer',true,'owner');
       """
     Given the API caller uses "member" credentials
     Given ManagementService Http Request Method Get
@@ -52,22 +52,8 @@ Feature: Tenant roles
     Then I should get ManagementService Http Response StatusCode = 200
     Then I should get ManagementService Response body.jsonpath "$.permissions[0]" = "read"
 
-  @isolation
-  Scenario: Membership does not follow a subject to another tenant
-    Given the current tenant is "acme"
-    Given the follow sql statements
-      """
-      INSERT INTO tenant_users(subject,role,enabled,changed_by) VALUES ('test-user','admin',true,'owner');
-      """
-    Given the current tenant is "globex"
-    Given the API caller uses "member" credentials
-    Given ManagementService Http Request Method Get
-    Given ManagementService Http Request Url "/management/users"
-    When I invoke ManagementService Http Request
-    Then I should get ManagementService Http Response StatusCode = 403
-
   Scenario Outline: Reject invalid roles and self edits
-    Given the API caller uses "tenant admin" credentials
+    Given the API caller uses "admin" credentials
     Given user payload as
       """
       {"subject":"<subject>","role":"<role>","enabled":false}
@@ -77,7 +63,7 @@ Feature: Tenant roles
     Given ManagementService Http Request Header Content-Type = "application/json; version=1.0"
     When I invoke ManagementService Http Request
     Then I should get ManagementService Http Response StatusCode = 400
-    Then tenant_users table has 0 records
+    Then app_users table has 0 records
 
     Examples:
       | subject   | role   |

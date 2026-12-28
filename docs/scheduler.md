@@ -20,16 +20,16 @@ sequenceDiagram
         R-->>A: 422 UNKNOWN_POLICY
     else New failure
         R->>P: Insert transaction and opaque payload
-        R->>P: Insert PENDING retry with due time and deadline
+        R->>P: Insert PENDING with due time or MANUAL without due time
         R->>P: Commit both rows
-        R-->>A: 202 PENDING
+        R-->>A: 202 PENDING or MANUAL
     else Existing scoped UUID
         R->>P: Compare original submission and read state
         R-->>A: 200 current state or 409 conflict
     end
 ```
 
-Within each tenant schema the transaction key is (service, group, sender UUID). A retry row references that key and the matching policy ID. A scheduler can own several policies. An unassigned policy has no polling worker. Reassignment changes which scheduler may process its work.
+Within each application schema the transaction key is (service, group, sender UUID). A retry row references that key and the matching policy ID. A scheduler can own several policies. An unassigned policy has no polling worker. Reassignment changes which scheduler may process its work.
 
 | Field | Meaning |
 | --- | --- |
@@ -80,14 +80,16 @@ Each poll runs three bounded operations per running scheduler through RetryManag
 | 1 | SUCCESS or RESOLVED | Never dispatch. |
 | 2 | Different owner, unassigned or paused | Skip. Elapsed time still counts. |
 | 3 | EXECUTING | Leave completion to the owner. Recover abandoned leases separately. |
-| 4 | PENDING or QUEUED and now >= expires_at | EXPIRED even before first due. Clear due and increment revision. |
+| 4 | MANUAL, PENDING or QUEUED and now >= expires_at | EXPIRED even before first due. Clear due and increment revision. |
 | 5 | PENDING and attempts >= retry_limit | EXHAUSTED. Clear due and increment revision. |
-| 6 | PENDING, due <= now, under limit, deadline absent or future | Eligible for an atomic claim. |
+| 6 | PENDING, calendar open, due <= now, under limit, deadline absent or future | Eligible for an atomic claim. |
 | 7 | Otherwise | Leave unchanged. |
 
 Never rely on the sweep alone. The claim query independently enforces every eligibility condition since batches are bounded. Retry count changes only after delivery. A broker outage consumes no attempt. Multiple instances can claim separate batches. Use a unique execution ID per logical attempt and tolerate duplicate publication after a crash.
 
 ## Execution and timing
+
+[Advanced policy settings](CALLBACKS_AND_POLICIES.md#advanced-retry-policies) are stored on each retry. PostgreSQL retry_open_at adjusts registration, completion and operator releases to the next opening. The scheduler checks the actual poll time too. If Kafka delivery crosses closing time, the executor returns the reference to PENDING with a new revision and due time before starting an attempt. In-flight callbacks may complete outside the window.
 
 ```mermaid
 sequenceDiagram
@@ -148,6 +150,12 @@ Success is terminal even when reported after expiry or exhaustion. A callback al
 
 ```mermaid
 stateDiagram-v2
+    [*] --> MANUAL: manual-only policy
+    MANUAL --> PENDING: operator release
+    MANUAL --> RESOLVED: SUCCESS
+    MANUAL --> EXPIRED: deadline
+    EXECUTING --> MANUAL: more approvals available
+    QUEUED --> PENDING: window closed before claim
     [*] --> PENDING
     PENDING --> QUEUED: claim and outbox
     QUEUED --> EXECUTING: lease
@@ -174,7 +182,7 @@ Run sequentially with the JUnit runner. Seed the exact policy, transaction and r
 
 SchedulerMain runs the poller and relay concurrently. OutboxRepositoryDefault reserves one due reference using SKIP LOCKED and commits before the network call. Only the current QUEUED revision of an unexpired FAILED transaction qualifies. Stopping a scheduler prevents new claims. Previously committed claims remain eligible for publication.
 
-KafkaExecutionPublisherDefault uses `tenantId/service/group/transactionUUID` as the partition key. The executor checks the key against the reference before selecting the tenant schema. See [worker deployment and upgrades](multi-tenancy.md#ms12e-scheduling-and-delivery). It sends the Smithy ExecutionRequest with producer idempotence and acks=all. No payload or callback credentials leave PostgreSQL. The relay records published_at only after acknowledgment and only with the current reservation token. A failed or interrupted send becomes eligible 30 seconds after reservation. Publication never increments attempts.
+KafkaExecutionPublisherDefault uses `service/group/transactionUUID` as the partition key. The executor checks the key against the reference before selecting the application schema. It sends the Smithy ExecutionRequest with producer idempotence and acks=all. No payload or callback credentials leave PostgreSQL. The relay records published_at only after acknowledgment and only with the current reservation token. A failed or interrupted send becomes eligible 30 seconds after reservation. Publication never increments attempts.
 
 A crash between Kafka acknowledgment and the database update can produce two messages with the same execution UUID and revision. The executor rechecks state and revision atomically before dispatch, including when SUCCESS races with publication.
 
@@ -183,7 +191,7 @@ A crash between Kafka acknowledgment and the database update can produce two mes
 
 The consumer polls one record at a time with automatic commits disabled. For a well-formed reference it commits the offset after handling returns. Database errors restart the consumer without committing. A malformed reference is logged by partition and offset and skipped.
 
-The claim checks outbox identity, scope, policy UUID and registered version, revision, status, budget and deadline under a retry row lock. It sets a 60-second execution lease and inserts a STARTED retry_attempts row in the same transaction. The executor releases the connection before delivery. Completion records the outcome, HTTP status when applicable and completion time. Only a matching live lease may advance attempts and revision. A concurrent SUCCESS remains terminal. Scheduler recovery marks interrupted STARTED history ABANDONED and can schedule a replacement execution without incrementing the completed attempt count.
+The claim checks outbox identity, scope, policy UUID and registered version, revision, status, budget and deadline under a retry row lock. It sets a 60-second execution lease and inserts a STARTED retry_attempts row in the same transaction. The executor releases the connection before delivery. Completion records the outcome, HTTP status when applicable and completion time. If SUCCESS arrives during execution, the receiver counts the active attempt and clears the lease atomically. Executor completion then only updates history. If completion wins the race, SUCCESS preserves the recorded count. A queued reference that never started adds no attempt. Scheduler recovery marks interrupted STARTED history ABANDONED and can schedule a replacement execution without incrementing the completed attempt count.
 
 Delivery is at least once. An interrupted process can lose confirmation of an external side effect. The receiving service must handle duplicates using the stable delivery key.
 

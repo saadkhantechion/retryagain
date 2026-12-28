@@ -6,7 +6,7 @@ import cats.effect.Resource
 import com.comcast.ip4s.*
 import com.typesafe.config.ConfigFactory
 import org.http4s.ember.server.EmberServerBuilder
-import retryagain.common.{ArchiveWorker, DatabasePool, WorkerTenants}
+import retryagain.common.{ArchiveWorker, DatabasePool}
 import scala.concurrent.duration.*
 
 object ManagementMain extends IOApp.Simple:
@@ -14,15 +14,24 @@ object ManagementMain extends IOApp.Simple:
     val server = for
       settings <- Resource.eval(IO.blocking(ConfigFactory.load().getConfig("retryagain.management")))
       pool     <- DatabasePool.resource(settings.getConfig("database"))
-      scope    <- Resource.eval(retryagain.common.RequestTenant.create)
       registry = new ManagementRegistryDefault:
-        override lazy val requestTenant = scope
-        override lazy val dataSource    = pool
+        override lazy val dataSource = pool
       limit    = settings.getInt("archive.batch-size")
       interval = settings.getDuration("archive.poll-interval").toMillis.millis
       _ <- Resource.eval(IO(require(limit > 0 && limit <= 1000 && interval.toMillis > 0)))
-      worker = new ArchiveWorker(WorkerTenants.configured(pool), registry.archiveBatchRepository)
-      _      <- worker.run(limit, interval).background
+      worker = new ArchiveWorker(registry.archiveBatchRepository)
+      _ <- worker.run(limit, interval).background
+      alertInterval = settings.getDuration("alerts.poll-interval").toMillis.millis
+      _ <- Resource.eval(IO(require(alertInterval >= 1.second)))
+      client <- Resource.fromAutoCloseable(
+        IO.blocking(java.net.http.HttpClient.newBuilder().connectTimeout(java.time.Duration.ofSeconds(5)).build())
+      )
+      sender = new retryagain.transport.CallbackSender:
+        override lazy val http         = client
+        override lazy val destinations = ConfigFactory.load().getConfig("retryagain.executor.destinations")
+      alerts = new retryagain.common.AlertWorker(registry.alertRepository, sender.notifyAlert)
+      _      <- alerts.evaluate(alertInterval).background
+      _      <- alerts.deliver.background
       routes <- registry.routes
       http <- EmberServerBuilder
         .default[IO]

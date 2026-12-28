@@ -27,15 +27,9 @@ object RegistryCheckMain extends IOApp.Simple:
       TransactionStatus.FAILED,
       transactionPayload = Some(Document.obj())
     )
-    (for
-      body  <- IOLocal(Option.empty[OriginalJson])
-      scope <- retryagain.common.RequestTenant.create
-    yield (body, scope)).flatMap { (local, scope) =>
+    (for body <- IOLocal(Option.empty[OriginalJson])
+    yield body).flatMap { local =>
       val registry = new ReceiverRegistryDefault:
-        override lazy val requestTenant = scope
-        override lazy val tenant        = TenantContext.Default
-        override lazy val tenantAuthorization =
-          new retryagain.common.TenantAuthorization(tenant, "", _ => IO.pure(Some("default")))
         override lazy val access                 = retryagain.common.TestAccess.access
         override lazy val dataSource: DataSource = sys.error("Unexpected database access")
         override lazy val requestBody            = local
