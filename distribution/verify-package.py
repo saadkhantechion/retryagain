@@ -18,7 +18,7 @@ for path in Path(".").rglob("*"):
 bom = json.loads(Path("sbom.cdx.json").read_text())
 if bom.get("bomFormat") != "CycloneDX" or not bom.get("components"):
     sys.exit("Missing component inventory")
-for file in ("REDISTRIBUTION.md", "license-review.txt", "retry-console/dist/index.html"):
+for file in ("LICENSE", "REDISTRIBUTION.md", "license-review.txt", "retry-console/dist/index.html"):
     if not Path(file).is_file():
         sys.exit(f"Missing {file}")
 print(f"Verified {version}, {len(manifest)} files and {len(bom['components'])} components")

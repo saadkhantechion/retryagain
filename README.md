@@ -4,6 +4,10 @@
 
 Self-hosted retry scheduling with PostgreSQL, Kafka and one operator console.
 
+## License
+
+RetryAgain is licensed under the [Apache License, Version 2.0](LICENSE). Third-party components retain their respective licenses.
+
 ## Quick start
 
 Install Docker with Compose v2, Java, sbt, Node and Python 3. Run these commands from the project root.

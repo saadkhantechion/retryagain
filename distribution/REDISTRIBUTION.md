@@ -1,6 +1,6 @@
 # Redistribution review
 
-Internal candidate only. No RetryAgain product license or external distribution approval is supplied. Obtain the applicable product terms and complete the notice and source review before delivering this bundle to customers.
+RetryAgain is licensed under the Apache License, Version 2.0. See LICENSE at the root of the repository or release archive. Third-party components retain their respective licenses. Complete the third-party notice and source review before distributing a release bundle.
 
 - sbom.cdx.json lists packaged JVM libraries by SHA-256 and the production npm dependencies of the console. The Maven license labels come from locally cached POMs including inherited metadata. Check license-review.txt for gaps. The SBOM excludes third-party container layers, build tools and CDK dependencies installed later. Preserve the CDK lockfile and inventory the final built images before release.
 - notices/ contains license and notice files extracted from the packaged dependencies, plus full Apache 2.0, TOST 1.0 and EPL 2.0 texts. JARs retain their original metadata. Match each exact dependency version with its upstream copyright and attribution requirements. Check MIT, BSD and ISC notices, including Lucide's Feather attribution.

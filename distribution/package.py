@@ -8,6 +8,7 @@ if not re.fullmatch(r'(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(-[a-z0-9]+([.-][a
     sys.exit("Use VERSION=x.y.z[-prerelease]")
 out = Path(output)
 out.mkdir(parents=True)
+shutil.copy2(root / 'LICENSE', out / 'LICENSE')
 (out / "VERSION").write_text(version+"\n")
 for name in ("retryagain", "init.sql","grants.sql"):
     shutil.copy2(root/"distribution"/name,out/name)

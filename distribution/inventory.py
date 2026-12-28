@@ -58,7 +58,7 @@ for jar in sorted((out/"images").rglob("*.jar")):
         continue
     seen.add(digest)
     if "/4/opt/docker/lib/" in str(jar):
-        add(jar.name.split(".")[0],(out/"VERSION").read_text().strip(),["RetryAgain terms pending"],"retryagain",digest)
+        add(jar.name.split(".")[0],(out/"VERSION").read_text().strip(),["Apache-2.0"],"retryagain",digest)
         continue
     group, name, version, licenses = None,jar.stem,"unknown",[]
     for match in re.finditer(r"\.",jar.stem):

@@ -395,7 +395,7 @@ Added make load-test and three sequential Cucumber scenarios with bounded intern
 
 Built internal candidate 0.1.0-dev.36 with seven native-packager contexts. Included Kafka ingestion in Compose startup, shutdown and the maintenance guard. The verifier checks image membership, manifest coverage, private profile exclusion, inventory and both CDK layers. The extracted installer passed fresh installation, synthetic V002/V003 upgrade, repeat migration, backup, corrupted backup rejection, restore to a new database and authenticated reads after switching to it. The production schema remains V001.
 
-Archive SHA-256 is ee081a4f6e3d3d49d507da486ae716538631af3d6e11a1026fd574926a19ba3a. Verified 660 manifest entries and 133 component records. This candidate supersedes dev.34 and dev.35 and includes the encrypted broker disk fix. The inventory reported no missing license metadata. [Redistribution review](distribution/REDISTRIBUTION.md) and product terms remain outstanding before external distribution.
+Archive SHA-256 is ee081a4f6e3d3d49d507da486ae716538631af3d6e11a1026fd574926a19ba3a. Verified 660 manifest entries and 133 component records. This candidate supersedes dev.34 and dev.35 and includes the encrypted broker disk fix. The inventory reported no missing license metadata. [Redistribution review](distribution/REDISTRIBUTION.md) remains outstanding for third-party components. Subsequent packages include the Apache 2.0 license for RetryAgain.
 
 The AWS pilot provisions repositories for four services plus migration. Kafka receiver and bulk retry worker deployment, IAM, topic permissions and transport configuration require separate runtime integration before parity with Compose. Keep the AWS runtime stopped until reviewed.
 
