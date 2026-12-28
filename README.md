@@ -1,34 +1,105 @@
 # RetryAgain
 
-[User guide](docs/USER_GUIDE.md) · [Walk through your first retry](docs/USER_GUIDE.md#walk-through-your-first-retry)
+RetryAgain is a self-hosted service for retrying failed business transactions. Applications report failures over HTTP or Kafka. Operators decide when to retry, where to send the original payload and how to handle transactions that still need attention.
 
-Self-hosted retry scheduling with PostgreSQL, Kafka and one operator console.
+[Quick start](#quick-start) · [Architecture](#architecture) · [User guide](docs/USER_GUIDE.md) · [AWS deployment](cdk/README.md) · [Apache 2.0](LICENSE)
 
-## License
+## Why RetryAgain?
 
-RetryAgain is licensed under the [Apache License, Version 2.0](LICENSE). Third-party components retain their respective licenses.
+Suppose a billing service times out while posting an invoice. The invoice might still be processed, and resending it immediately could create a duplicate. Meanwhile, the support team needs to know what failed, whether anyone has retried it and whether the invoice eventually went through.
+
+With RetryAgain, the billing service reports the failure once. A policy can schedule up to three retries, 60 seconds apart. If billing reports success before the first retry, RetryAgain skips it. If the attempts run out, an operator can inspect the history and replay the invoice after the downstream system recovers.
+
+**Delivery and recovery are separate events.** An HTTP 204 means the callback accepted the retry. The console shows **Passed** once the application reports `SUCCESS` with the same service, group and transaction ID. Use that identity to make the receiving handler idempotent because delivery can happen more than once.
+
+## Features
+
+- **Report failures and successes** through [HTTP](scala-services/smithydef/src/main/smithy/receiver-api.smithy) or [Kafka](docs/KAFKA_INGRESS.md). Keep application-specific payloads as JSON, XML, plain text or Base64.
+- **Define [retry policies](docs/CALLBACKS_AND_POLICIES.md)** by service and group. Set attempt limits, fixed intervals or backoff, then assign policies to schedulers you can start and stop.
+- **Deliver retries** to HTTP endpoints, Kafka brokers, Kinesis, SQS or SNS. A no-op callback lets you exercise scheduling without sending data anywhere.
+- **Investigate and [recover transactions](docs/RECOVERY_OPERATIONS.md)** in the console. Inspect the original payload and attempt history, replay one transaction or filter by service, group, state and time range for a bulk retry.
+- **Operate the system** with scoped API clients, audit history, [alerts](docs/ALERTS.md), reports and [retention controls](docs/ACCESS_AND_RETENTION.md).
 
 ## Quick start
 
-Install Docker with Compose v2, Java, sbt, Node and Python 3. Run these commands from the project root.
+Run the full stack on a trusted development machine with synthetic data. The default demo includes a local token issuer and a Python HTTP callback. You need no AWS account or external callback endpoint.
+
+Install Git, Make, Bash, Python 3, a JDK, sbt and Docker with Compose v2 supporting `--wait`. Start Docker. The [SDKMAN configuration](scala-services/.sdkmanrc) lists the project's Java and sbt versions. The console builds inside a Node container.
+
+### 1. Start the stack
 
 ```sh
+git clone https://github.com/saadkhantechion/retryagain.git
+cd retryagain
 make local-up
-make local-demo
 ```
 
-Open [RetryAgain](http://127.0.0.1:4173) and paste the operator token printed by local-up. Run `make local-token` for the current token after expiry. The optional demo creates a unique no-op policy, submits a failure, starts the scheduler and verifies three attempts through the console API. Select its row on Overview to inspect the history.
+The first run downloads dependencies, builds the images and runs database migrations. Leave `RETRYAGAIN_AUTH_*` unset for demo authentication. Use fresh volumes for a new installation. The pre-release schema does not automatically import older databases.
 
-The local stack starts PostgreSQL, Flyway, Kafka, HTTP and Kafka receivers, management, scheduler, executor, a development issuer and the console. Ports 4173, 8080 and 8081 bind to loopback. No external destination or cloud emulator is needed. Use this demo only on a trusted development machine.
+Open the [console](http://127.0.0.1:4173) and paste the **operator token** printed at startup. The **sender token** is for submitting transactions. Tokens expire after 15 minutes. Run `make local-token` to display the current operator token.
 
-- [Kafka ingestion and service authorization](docs/KAFKA_INGRESS.md) · Run `make local-kafka-demo` to test both publishing paths.
-- [Bulk operations](docs/RECOVERY_OPERATIONS.md#bulk-retry) · Run `make local-bulk-demo` to exercise asynchronous scheduling.
-- [Manual console walkthrough](docs/CONSOLE.md)
-- `make local-ps` shows service health.
-- `make local-update SERVICE=retry-mgmt-service` rebuilds one service. Other choices are retry-console, retry-receiver, kafka-receiver, bulk-retry-worker, scheduler and executor.
-- `make local-down` preserves the volumes.
+### 2. Watch an invoice recover
 
-This branch uses a single retryagain PostgreSQL schema and a new Kafka reference format. Start with fresh volumes. Existing databases are not automatically imported.
+From the repository root, run the following command while the stack is up.
+
+```sh
+make local-http-demo
+```
+
+The demo creates a callback, policy and scheduler, then submits a failed invoice. The scheduler triggers a retry. The bundled Python service receives it at `/retry` and reports `SUCCESS` to the receiver.
+
+Look for `Verified HTTP 204 and SUCCESS` in the terminal. In **Overview**, open the **Passed** transaction and inspect the original invoice payload and the HTTP 204 attempt.
+
+To configure everything yourself, follow the [console walkthrough](docs/USER_GUIDE.md#walk-through-your-first-retry). It uses a no-op callback so you can submit the success message yourself.
+
+### 3. Explore or stop the stack
+
+| Command | What it does |
+| --- | --- |
+| `make local-demo` | Runs three no-op attempts without a success message and verifies `EXHAUSTED`. |
+| `make local-kafka-demo` | Exercises Kafka ingestion and acknowledgment. |
+| `make local-bulk-demo` | Verifies batch retries, pause and resume. |
+| `make local-ps` | Shows service health. |
+| `make local-update SERVICE=retry-mgmt-service` | Rebuilds and restarts a single service. |
+| `make local-down` | Stops the stack and preserves its data volumes. |
+
+If startup fails, check Docker and the default loopback ports for the console (4173), receiver (8080) and management API (8081). See [local-compose.yaml](local-compose.yaml) for the service definitions.
+
+## Architecture
+
+```mermaid
+flowchart LR
+    App[Client application] -->|POST /transactions| HTTP[HTTP receiver]
+    App -->|Kafka input topic| Ingest[Kafka receiver]
+    HTTP --> DB[(PostgreSQL)]
+    Ingest --> DB
+    UI[Operator console] --> API[Management API]
+    API --> DB
+    API -->|Bulk jobs| Jobs[Kafka bulk retry topic]
+    Jobs --> Bulk[Bulk retry worker]
+    Bulk --> DB
+    Scheduler -->|Claim due retries and write outbox| DB
+    DB -->|Outbox records| Relay[Outbox relay]
+    Relay --> Queue[Kafka execution topic]
+    Queue --> Executor
+    Executor <-->|Payload and attempt history| DB
+    Executor -->|Retry| Target[Callback destination]
+    Target -->|Application reports SUCCESS| HTTP
+```
+
+1. **Ingestion.** Both receivers record transactions in PostgreSQL. The service name, group name and transaction ID tie a later acknowledgment to the original failure.
+2. **Scheduling.** The [scheduler](docs/scheduler.md) evaluates assigned policies, due times, remaining attempts and expiry. It claims eligible work and writes an outbox record in the same database transaction.
+3. **Execution.** The relay publishes a reference to Kafka. The executor checks that the work is current, loads the original payload, calls the destination and records the outcome.
+4. **Recovery.** A success message closes the transaction. Without one, the policy determines the next attempt, exhaustion or expiry. Operators can review and intervene through the management API.
+
+The [React and TypeScript console](retry-console/) uses the [Scala services](scala-services/) built with Cats Effect, http4s and Smithy4s. ScalikeJDBC handles database access. Flyway runs as a separate migration job. For self-hosting on AWS, see the [CDK stacks](cdk/README.md) and [deployment runbook](cdk/runtime.md).
+
+## Developer reference
+
+Expand a section for build instructions, test commands and service configuration.
+
+<details>
+<summary>Packaging, API access and isolated recovery demos</summary>
 
 ## Customer release candidates
 
@@ -39,7 +110,7 @@ make release VERSION=0.1.0-dev.2
 make release-check VERSION=0.1.0-dev.2
 ```
 
-Look under `.tmp/releases/` for the tarball and SHA-256 checksum. The archive contains generated native-packager Docker contexts for five workloads, the console, the OnPrem CDK entry points, notices and an application SBOM. See the [customer guide](distribution/README.md) and [redistribution review](distribution/REDISTRIBUTION.md).
+Look under `.tmp/releases/` for the tarball and SHA-256 checksum. The archive contains generated native-packager Docker contexts for the Scala workloads, the console, the OnPrem CDK entry points, notices and an application SBOM. See the [customer guide](distribution/README.md) and [redistribution review](distribution/REDISTRIBUTION.md).
 
 The verification command checks the extracted manifest, synthesizes the bundled OnPrem runtime and exercises a throwaway Compose deployment. It checks an authenticated callback read before and after restoring to a new database. Synthetic V002 and V003 scripts are mounted only into the rehearsal process. The release still ships V001. Review the resulting license metadata and test actual historical releases after the first production freeze.
 
@@ -73,26 +144,31 @@ A fresh executor group reads all four published Kafka records from the beginning
 
 Run `make operator-demo` to extend the recovery demo with correlation lookup, pause, resume, manual replay and audit verification. See the [operator API guide](docs/RECOVERY_OPERATIONS.md) for request bodies and replay rules. MS10 updates the prerelease V001 schema. Use a fresh database and preserve any development data you need.
 
+</details>
+
+<details>
+<summary>Repository layout, Scala modules and contracts</summary>
+
 ## Repository layout
 
 - [CDK](cdk/README.md) contains the prerequisite and runtime stacks.
-- [AWS rollout and dashboards](cdk/runtime.md) covers publishing images, running Flyway, serving both consoles and verifying deployment health.
+- [AWS rollout and dashboards](cdk/runtime.md) covers publishing images, running Flyway, serving the console and verifying deployment health.
 - [Parameter Store contract](cdk/runtime-contract/README.md) documents infrastructure discovery for each deployment.
 - `retry-console/` contains the React and TypeScript operator console.
-- `scala-services/` owns the multi-project sbt build and native-packager image definitions. The table below describes the 11 subprojects.
+- `scala-services/` owns the multi-project sbt build and native-packager image definitions. The table below describes the subprojects.
 - Run Docker Compose and the functional test build from `scala-services/`.
 
-For local compilation on macOS, with SDKMAN initialized and a local `.sdkmanrc` at the repository root, run:
+For local compilation on macOS, with SDKMAN initialized and a local `.sdkmanrc` in `scala-services/`, run the following commands.
 
 ```bash
-sdk env
 cd scala-services
+sdk env
 sbt Test/compile
 ```
 
 This task generates the Smithy4s sources and compiles all modules and tests. Cucumber runs under JUnit 4 on the host. Compose provides PostgreSQL. The When step creates the management registry and passes an http4s request built from the scenario directly to its routes.
 
-The sbt launcher reads `scala-services/project/build.properties`. The check script requires sbt and a local JDK. All three images run the packaged application on a Java 21 JRE.
+The sbt launcher reads `scala-services/project/build.properties`. The check script requires sbt and a local JDK. The Scala service images run the packaged application on a Java 21 JRE.
 
 ## Scala modules
 
@@ -105,6 +181,8 @@ The sbt launcher reads `scala-services/project/build.properties`. The check scri
 | persistence | Persistence module for scheduler and executor dependencies |
 | migrator | Standalone Flyway job and schema-only pre-release baseline |
 | receiver | Cats Effect IOApp, Smithy4s http4s routes and Ember server |
+| kafka-receiver | Consumes incoming transaction messages from Kafka |
+| bulk-retry-worker | Processes operator-requested bulk retries in batches |
 | messaging | Execution-reference JSON codec and Kafka publisher and consumer |
 | scheduler | Scheduling interface for scoped claims and outbox writes |
 | callback-transport | Shared credential resolution, AWS clients and read-only connection tests |
@@ -112,7 +190,7 @@ The sbt launcher reads `scala-services/project/build.properties`. The check scri
 | management | Management APIs, archive jobs and [alert evaluation and notification delivery](docs/ALERTS.md) |
 | acceptance-tests | Cucumber scenarios and step definitions, with sbt project ID `acceptanceTests` |
 
-The receiver runs by default. Flyway creates the schema without inserting data. The [callback](scala-services/smithydef/src/main/smithy/mgmt-api-callback.smithy) and [policy](scala-services/smithydef/src/main/smithy/mgmt-api-policy.smithy) contracts define [callback and policy operations](docs/CALLBACKS_AND_POLICIES.md). Management runs separately on localhost:8081 with the management Compose profile. Management requires the retryagain.manage scope. Use synthetic data locally. No Kafka broker or callback delivery is needed for the current tests.
+See the [callback and policy operations](docs/CALLBACKS_AND_POLICIES.md) for management API examples.
 
 ## Changing a contract
 
@@ -137,6 +215,11 @@ A transaction is identified by service, group and UUID together. Different servi
 If the first failure and success overlap, success can arrive before the failure commits. After a 404, confirm registration and resubmit the success. Once success is acknowledged, replaying the original failure cannot reopen the transaction. Preserve the original timestamp and sender fields on failure replay.
 
 [ReceiverReliability.feature](scala-services/acceptance-tests/src/test/resources/cucumber/features/ReceiverReliability.feature) runs concurrent exchanges inside individual sequential scenarios. Each batch uses a fresh receiver and pool against the same test database. The [Docker recovery check](scripts/check-recovery.sh) also restarts the receiver, scheduler and executor and replays the original messages.
+
+</details>
+
+<details>
+<summary>Configuration, functional tests, load checks and coverage</summary>
 
 ## Wiring and tests
 
@@ -181,6 +264,11 @@ Run `make load-test` at the project root with Docker running. It runs the three 
 From the project root, run `make ftest-up`, then `make coverage`. On success, macOS opens the aggregate HTML report in your default browser. Run `make ftest-down` when finished.
 
 The alias cleans prior results, enables scoverage, compiles all modules, runs the JUnit Cucumber suite via `ftest-all`, writes an aggregate report and turns coverage off. The generated Smithy4s module is excluded. The console prints the HTML report path under `scala-services/target/out/jvm/scala-*/root/classes/scoverage-report/index.html`. In an interactive sbt shell, run `coverageOff` if an earlier step fails.
+
+</details>
+
+<details>
+<summary>Scheduler, executor, migrations and local API examples</summary>
 
 ## Scheduler
 
@@ -280,8 +368,14 @@ done
 
 A fresh request returns 202 PENDING. Success returns 200 RESOLVED. Replaying the same failure after success returns 200 RESOLVED. A success message may omit transactionPayload.
 
+</details>
+
 ## Project planning
 
 See [milestones and progress](PROGRESS.md) for the current work and acceptance criteria, and the [feature tracker](docs/FEATURE_TRACKER.md) for implementation evidence.
 
 Run `make readiness-demo` to exercise alerts, load and restart recovery. See the [operational runbook](docs/operational-readiness.md).
+
+## License
+
+RetryAgain is licensed under the [Apache License, Version 2.0](LICENSE). Third-party components retain their respective licenses.
