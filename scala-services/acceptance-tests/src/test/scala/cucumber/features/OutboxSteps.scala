@@ -18,7 +18,6 @@ class OutboxSteps extends ScalaDsl with EN:
   When("{int} outbox worker(s) attempt publication with {string}") { (workers: Int, mode: String) =>
     val registry = new SchedulerRegistryDefault:
       override lazy val dataSource = PostgresUtils.dataSource
-      override lazy val tenant     = current.currentTenant
     val outage = new IOException("Broker unavailable")
     val result = for
       messages <- IO.ref(List.empty[ExecutionRequest])
@@ -66,7 +65,6 @@ class OutboxSteps extends ScalaDsl with EN:
   When("the previous publisher acknowledges its delivery") { () =>
     val registry = new SchedulerRegistryDefault:
       override lazy val dataSource = PostgresUtils.dataSource
-      override lazy val tenant     = current.currentTenant
     val previous = retryagain.common.Publication(
       java.util.UUID.randomUUID(),
       current.executionRequest.copy(executionUUID = java.util.UUID.fromString("cd822836-7745-4ce2-b005-667f5b2721ee"))

@@ -5,7 +5,7 @@ import cats.effect.unsafe.implicits.global
 import cucumber.state.ScenarioState.current
 import cucumber.utils.PostgresUtils
 import io.cucumber.scala.{EN, ScalaDsl}
-import retryagain.common.{ArchiveBatchRepositoryDefault, ArchiveWorker, WorkerTenants}
+import retryagain.common.ArchiveBatchRepositoryDefault
 
 class ArchiveSteps extends ScalaDsl with EN:
   private val batches = new ArchiveBatchRepositoryDefault:
@@ -17,19 +17,15 @@ class ArchiveSteps extends ScalaDsl with EN:
   }
 
   Given("a committed archive batch before interruption") {
-    batches.tick(current.currentTenant, 1).unsafeRunSync()
+    batches.tick(1).unsafeRunSync()
   }
 
   When("the archive worker processes a batch of {int}") { (limit: Int) =>
-    batches.tick(current.currentTenant, limit).unsafeRunSync()
+    batches.tick(limit).unsafeRunSync()
   }
 
-  When("two archive workers process the same tenant") {
-    val batch = batches.tick(current.currentTenant, 10)
+  When("two archive workers process the same job") {
+    val batch = batches.tick(10)
     IO.both(batch, batch).unsafeRunSync()
     ()
-  }
-
-  When("the shared archive worker polls active tenants") {
-    new ArchiveWorker(new WorkerTenants(PostgresUtils.dataSource, None), batches).poll(10).unsafeRunSync()
   }

@@ -5,17 +5,14 @@ import scalikejdbc.*
 
 import java.time.Instant
 import java.util.UUID
-import retryagain.domain.TenantContext
 
 trait RetryManagementRepositoryDefault extends RetryManagementRepository:
-  lazy val database: TenantDatabase
-  lazy val tenant: TenantContext
+  lazy val database: RequestDatabase
 
-  def closeIneligible(schedulerId: UUID, now: Instant, limit: Int): IO[Int] = database.localTx(tenant) {
-    implicit session =>
-      require(limit > 0, "Batch limit must be positive")
-      // Deadlines can precede the first due time. Never take work away from a live executor.
-      sql"""with candidates as (
+  def closeIneligible(schedulerId: UUID, now: Instant, limit: Int): IO[Int] = database.localTx { implicit session =>
+    require(limit > 0, "Batch limit must be positive")
+    // Deadlines can precede the first due time. Never take work away from a live executor.
+    sql"""with candidates as (
               select r.retry_management_id,
                      case when r.expires_at <= $now then 'EXPIRED' else 'EXHAUSTED' end as next_state
               from retry_management r
@@ -23,7 +20,7 @@ trait RetryManagementRepositoryDefault extends RetryManagementRepository:
               join schedulers s on s.id=p.scheduler_id and s.running
               join transactions t on (t.service,t.grp,t.id)=(r.service,r.grp,r.id)
               where p.scheduler_id=cast(${schedulerId.toString} as uuid) and t.status='FAILED'
-                and ((r.state in ('PENDING','QUEUED') and r.expires_at <= $now)
+                and ((r.state in ('MANUAL','PENDING','QUEUED') and r.expires_at <= $now)
                      or (r.state='PENDING' and r.attempts >= r.retry_limit))
               order by r.retry_management_id
               limit $limit for update of r skip locked for share of s,p skip locked
@@ -33,14 +30,13 @@ trait RetryManagementRepositoryDefault extends RetryManagementRepository:
             from candidates c where r.retry_management_id=c.retry_management_id""".update.apply()
   }
 
-  def runningSchedulers(): IO[List[UUID]] = database.readOnly(tenant) { implicit session =>
+  def runningSchedulers(): IO[List[UUID]] = database.readOnly { implicit session =>
     sql"select id from schedulers where running order by id".map(row => UUID.fromString(row.string(1))).list.apply()
   }
 
-  def recoverLeases(schedulerId: UUID, now: Instant, limit: Int): IO[Int] = database.localTx(tenant) {
-    implicit session =>
-      require(limit > 0)
-      sql"""with abandoned as (
+  def recoverLeases(schedulerId: UUID, now: Instant, limit: Int): IO[Int] = database.localTx { implicit session =>
+    require(limit > 0)
+    sql"""with abandoned as (
             select r.retry_management_id,r.lease_owner,
               case when r.expires_at <= $now then 'EXPIRED'
                    when r.attempts >= r.retry_limit then 'EXHAUSTED' else 'PENDING' end as next_state
@@ -58,11 +54,11 @@ trait RetryManagementRepositoryDefault extends RetryManagementRepository:
               and h.execution_id::text=a.lease_owner and h.outcome='STARTED'
           )
           update retry_management r set state=a.next_state,lease_owner=null,lease_until=null,
-            due=case when a.next_state='PENDING' then cast($now as timestamptz) else null end,revision=r.revision+1,updated_at=$now
+            due=case when a.next_state='PENDING' then retry_open_at(cast($now as timestamptz),r.calendar_snapshot) else null end,revision=r.revision+1,updated_at=$now
           from abandoned a where r.retry_management_id=a.retry_management_id""".update.apply()
   }
 
-  def claimDue(schedulerId: UUID, now: Instant, limit: Int): IO[Int] = database.localTx(tenant) { implicit session =>
+  def claimDue(schedulerId: UUID, now: Instant, limit: Int): IO[Int] = database.localTx { implicit session =>
     require(limit > 0)
     // Lock membership and running state until the outbox insert commits.
     sql"""with eligible as (
@@ -73,6 +69,7 @@ trait RetryManagementRepositoryDefault extends RetryManagementRepository:
             join transactions t on (t.service,t.grp,t.id)=(r.service,r.grp,r.id)
             where not p.paused and s.id=cast(${schedulerId.toString} as uuid) and s.running
               and t.status='FAILED' and r.state='PENDING' and r.due <= $now
+              and (r.calendar_snapshot is null or retry_open_at($now,r.calendar_snapshot)=$now)
               and (r.expires_at is null or r.expires_at > $now) and r.attempts < r.retry_limit
             order by r.due,r.retry_management_id limit $limit
             for update of r skip locked for share of s,p skip locked

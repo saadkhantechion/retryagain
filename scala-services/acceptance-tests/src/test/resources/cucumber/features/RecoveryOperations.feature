@@ -42,6 +42,39 @@ Feature: Operator recovery actions
     Then I should get ManagementService Response body.jsonpath "$.history[0].attemptNumber" = "1"
     Then the recovery response excludes customer data
 
+  Scenario: An operator inspects the original text payload
+    Given ManagementService Http Request Method Get
+    Given ManagementService Http Request Url "/management/recovery/BillingService/Invoices/transactions/459d4063-fbae-41d5-96cf-9b70aa90f311?includePayload=true"
+    When I invoke ManagementService Http Request
+    Then I should get ManagementService Http Response StatusCode = 200
+    Then I should get ManagementService Response body.jsonpath "$.transactionPayload" = "opaque"
+    Then I should get ManagementService Response body.jsonpath "$.payloadIsJson" = "false"
+
+  Scenario: A viewer cannot retrieve customer data even when requesting the payload
+    Given the follow sql statements
+      """
+      INSERT INTO app_users(subject,role,enabled,changed_by) VALUES ('test-user','viewer',true,'owner');
+      """
+    Given the API caller uses "member" credentials
+    Given ManagementService Http Request Method Get
+    Given ManagementService Http Request Url "/management/recovery/BillingService/Invoices/transactions/459d4063-fbae-41d5-96cf-9b70aa90f311?includePayload=true"
+    When I invoke ManagementService Http Request
+    Then I should get ManagementService Http Response StatusCode = 200
+    Then the recovery response excludes customer data
+
+  Scenario: An operator can still inspect history after payload retention
+    Given the follow sql statements
+      """
+      UPDATE transactions SET status='SUCCESS',original=null,redacted_at=now();
+      UPDATE retry_management SET state='RESOLVED',due=null;
+      """
+    Given ManagementService Http Request Method Get
+    Given ManagementService Http Request Url "/management/recovery/BillingService/Invoices/transactions/459d4063-fbae-41d5-96cf-9b70aa90f311?includePayload=true"
+    When I invoke ManagementService Http Request
+    Then I should get ManagementService Http Response StatusCode = 200
+    Then the recovery response excludes customer data
+    Then I should get ManagementService Response body.jsonpath "$.history.length()" = "1"
+
   Scenario: Search by exact correlation ID only within the requested service and group
     Given the follow sql statements
       """
@@ -267,3 +300,45 @@ Feature: Operator recovery actions
     When I invoke ManagementService Http Request
     Then I should get ManagementService Http Response StatusCode = 409
     Then recovery_audit table has 0 records
+
+  Scenario: Release one manual retry without extending its limit
+    Given the follow sql statements
+      """
+      UPDATE retry_management SET state='MANUAL',interval_snapshot='{"manual":{}}',retry_limit=3;
+      """
+    Given recovery payload as
+      """
+      {"reason":"Release approved","expectedRevision":4}
+      """
+    Given ManagementService Http Request Method Post
+    Given ManagementService Http Request Url "/management/recovery/BillingService/Invoices/transactions/459d4063-fbae-41d5-96cf-9b70aa90f311/replay"
+    When I invoke ManagementService Http Request
+    Then I should get ManagementService Http Response StatusCode = 202
+    Then retry_management table column "state" = "PENDING"
+    Then retry_management table column "retry_limit" = "3"
+    Then retry_management table column "attempts" = "1"
+    Then recovery_audit table column "reason" = "Release approved"
+
+  Scenario Outline: Deny <reason> release of a manual retry
+    Given the follow sql statements
+      """
+      UPDATE retry_management SET state='MANUAL',retry_limit=3,interval_snapshot='{"manual":{}}';
+      <setup>
+      """
+    Given recovery payload as
+      """
+      {"reason":"Release approved","expectedRevision":4}
+      """
+    Given ManagementService Http Request Method Post
+    Given ManagementService Http Request Url "/management/recovery/BillingService/Invoices/transactions/459d4063-fbae-41d5-96cf-9b70aa90f311/replay"
+    When I invoke ManagementService Http Request
+    Then I should get ManagementService Http Response StatusCode = 409
+    Then recovery_audit table has 0 records
+    Then retry_management table column "retry_limit" = "3"
+
+    Examples:
+      | reason   | setup                                                       |
+      | expired  | UPDATE retry_management SET expires_at=now();               |
+      | paused   | UPDATE policies SET paused=true;                            |
+      | stale    | UPDATE retry_management SET revision=5;                     |
+      | repeated | UPDATE retry_management SET state='PENDING',due=now();      |

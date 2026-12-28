@@ -34,13 +34,13 @@ trait DirectoryRepositoryDefault extends DirectoryRepository:
     history(sqls"kind='policy' and service=$service and grp=$group")
   private def read(row: WrappedResultSet) = Member(row.string("subject"), row.string("role"), row.boolean("enabled"))
   def users: IO[Directory] = database.readOnly { implicit session =>
-    Directory(sql"select subject,role,enabled from tenant_users order by subject".map(read).list.apply())
+    Directory(sql"select subject,role,enabled from app_users order by subject".map(read).list.apply())
   }
   def find(subject: String): IO[Option[Member]] = database.readOnly { implicit session =>
-    sql"select subject,role,enabled from tenant_users where subject=$subject".map(read).single.apply()
+    sql"select subject,role,enabled from app_users where subject=$subject".map(read).single.apply()
   }
   def put(member: Member, actor: String): IO[Member] = database.localTx { implicit session =>
-    sql"""insert into tenant_users(subject,role,enabled,changed_by)
+    sql"""insert into app_users(subject,role,enabled,changed_by)
       values(${member.subject},${member.role},${member.enabled},$actor)
       on conflict(subject) do update set role=excluded.role,enabled=excluded.enabled,
       changed_by=excluded.changed_by,changed_at=now()""".update.apply()

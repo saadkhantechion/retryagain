@@ -1,0 +1,30 @@
+services:
+  management:
+    environment:
+      ALERT_POLL_INTERVAL: "1 second"
+  alertsink:
+    image: python:3.13-alpine
+    command:
+      - python
+      - -c
+      - |
+        import http.server, json
+        observed = []
+        class Sink(http.server.BaseHTTPRequestHandler):
+            def do_POST(self):
+                data = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
+                assert self.headers["Content-Type"] == "application/json"
+                assert self.headers["Idempotency-Key"] == data["eventId"]
+                assert not self.headers.get("X-Transaction-UUID")
+                assert "transactionPayload" not in data and "private-body" not in str(data)
+                assert data["transactionServiceName"] == "Billing"
+                assert data["transactionGroupName"] == "Invoices"
+                assert data["metric"] == "UNRESOLVED_SECONDS"
+                observed.append((self.path,data["kind"],data["eventId"],data["incidentId"]))
+                self.send_response(503 if len(observed)==1 else 204)
+                self.end_headers()
+            def do_GET(self):
+                self.send_response(200)
+                self.end_headers()
+                self.wfile.write(json.dumps(observed).encode())
+        http.server.HTTPServer(("",8000),Sink).serve_forever()

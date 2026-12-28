@@ -23,3 +23,7 @@ trait CallbackApiDefault extends CallbackApi[IO]:
 
   def deleteCallback(id: UUID): IO[Unit] =
     service.deleteCallback(id)
+
+  def listCallbackCredentials(): IO[ListCallbackCredentialsOutput] =
+    service.credentials.map(ListCallbackCredentialsOutput(_))
+  def testCallbackConnection(id: UUID): IO[TestCallbackConnectionOutput] = service.testConnection(id)

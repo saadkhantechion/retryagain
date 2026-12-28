@@ -25,6 +25,8 @@ object ManagementVersion:
             retryagain.smithy.api.recovery.RecoveryApi.version
           else if req.uri.path.renderString.startsWith("/management/archives") then
             retryagain.smithy.api.archive.ArchiveApi.version
+          else if req.uri.path.renderString.startsWith("/management/alerts") then
+            retryagain.smithy.api.alert.AlertApi.version
           else PolicyApi.version
         val supported = req.contentType.exists { content =>
           val media = content.mediaType

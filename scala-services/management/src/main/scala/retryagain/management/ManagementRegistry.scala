@@ -10,6 +10,8 @@ import retryagain.smithy.api.scheduler.SchedulerApi
 import retryagain.smithy.api.scheduler.SchedulerControlApi
 
 trait ManagementRegistry:
+  lazy val alertRepository: AlertRepository
+  lazy val alertService: AlertService
   lazy val directoryService: DirectoryService
   lazy val directoryRepository: DirectoryRepository
   lazy val archiveRepository: ArchiveRepository
@@ -17,6 +19,7 @@ trait ManagementRegistry:
   lazy val archiveBatchRepository: ArchiveBatchRepository
   lazy val callbackRepository: CallbackRepository
   lazy val policyRepository: PolicyRepository
+  lazy val connections: CallbackConnections
   lazy val callbackService: CallbackService
   lazy val policyService: PolicyService
   lazy val callbackApi: CallbackApi[IO]
@@ -29,5 +32,4 @@ trait ManagementRegistry:
   lazy val recoveryService: RecoveryService
   lazy val apiClientRepository: ApiClientRepository
   lazy val apiClientService: ApiClientService
-  lazy val tenantRepository: TenantRepository
   lazy val routes: Resource[IO, HttpRoutes[IO]]

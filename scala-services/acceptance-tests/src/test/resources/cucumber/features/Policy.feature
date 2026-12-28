@@ -185,3 +185,49 @@ Feature: The policy service feature
     When I invoke ManagementService Http Request
     Then I should get ManagementService Http Response StatusCode = 400
     Then Policy table has 0 records
+
+  Scenario Outline: Register <kind> with a business calendar
+    Given policy payload as
+      """
+      {"transactionServiceName":"BillingService","transactionGroupName":"Invoices",
+       "callbackId":"d5954046-3fbc-4b1b-8e8b-3599dd505632","retryCount":3,"retryInterval":<interval>,
+       "businessCalendar":{"timeZone":"America/New_York","weekdays":[1,2,3,4,5],"opensAt":"09:00","closesAt":"17:00","holidays":["2026-01-01"]}}
+      """
+    Given ManagementService Http Request Method Post
+    Given ManagementService Http Request Url "/management/policies"
+    Given ManagementService Http Request Header Content-Type = "application/json; version=1.0"
+    When I invoke ManagementService Http Request
+    Then I should get ManagementService Http Response StatusCode = 201
+    Then Policy table column "delay_seconds" = "<delay>"
+    Then Policy table column "business_calendar.timeZone" = "America/New_York"
+    Then I should get ManagementService Response body.jsonpath "$.definition.businessCalendar.holidays[0]" = "2026-01-01"
+
+    Examples:
+      | kind     | interval                               | delay |
+      | sequence | {"sequence":{"delaysSeconds":[5,9,3]}} | 5     |
+      | manual   | {"manual":{}}                          | null  |
+
+  Scenario Outline: Reject <reason> before writing a policy
+    Given policy payload as
+      """
+      {"transactionServiceName":"BillingService","transactionGroupName":"Invoices",
+       "callbackId":"d5954046-3fbc-4b1b-8e8b-3599dd505632","retryCount":3,"retryInterval":{"sequence":{"delaysSeconds":<delays>}},
+       "businessCalendar":{"timeZone":"<zone>","weekdays":<days>,"opensAt":"09:00","closesAt":"<end>","holidays":<holidays>}}
+      """
+    Given ManagementService Http Request Method Post
+    Given ManagementService Http Request Url "/management/policies"
+    Given ManagementService Http Request Header Content-Type = "application/json; version=1.0"
+    When I invoke ManagementService Http Request
+    Then I should get ManagementService Http Response StatusCode = 400
+    Then Policy table has 0 records
+
+    Examples:
+      | reason         | delays  | zone   | days  | end   | holidays       |
+      | count mismatch | [1,2]   | UTC    | [1]   | 17:00 | []             |
+      | zero delay     | [1,0,3] | UTC    | [1]   | 17:00 | []             |
+      | bad zone       | [1,2,3] | Bad/TZ | [1]   | 17:00 | []             |
+      | no weekdays    | [1,2,3] | UTC    | []    | 17:00 | []             |
+      | duplicate day  | [1,2,3] | UTC    | [2,2] | 17:00 | []             |
+      | invalid day    | [1,2,3] | UTC    | [8]   | 17:00 | []             |
+      | empty window   | [1,2,3] | UTC    | [1]   | 09:00 | []             |
+      | invalid date   | [1,2,3] | UTC    | [1]   | 17:00 | ["2026-02-30"] |

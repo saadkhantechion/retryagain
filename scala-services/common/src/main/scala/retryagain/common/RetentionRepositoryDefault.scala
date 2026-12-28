@@ -4,13 +4,11 @@ import cats.effect.IO
 import scalikejdbc.*
 
 import java.time.Instant
-import retryagain.domain.TenantContext
 
 trait RetentionRepositoryDefault extends RetentionRepository:
-  lazy val database: TenantDatabase
-  lazy val tenant: TenantContext
+  lazy val database: RequestDatabase
 
-  def redactResolved(cutoff: Instant, limit: Int): IO[Int] = database.localTx(tenant) { implicit session =>
+  def redactResolved(cutoff: Instant, limit: Int): IO[Int] = database.localTx { implicit session =>
     require(limit > 0)
     // Keep scoped identity and terminal state so replays cannot resurrect a resolved failure.
     sql"""with candidates as (

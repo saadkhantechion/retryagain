@@ -90,6 +90,7 @@ Feature: Scheduler retry lifecycle
       | state     | attempts |
       | QUEUED    | 1        |
       | EXECUTING | 1        |
+      | QUARANTINED | 1      |
       | EXPIRED   | 1        |
       | EXHAUSTED | 3        |
 

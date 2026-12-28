@@ -64,3 +64,45 @@ Feature: Configuration revisions
     Then Callback table column "callback_version" = "2"
     Then retry_management table column "callback_version" = "1"
     Then retry_management table column "callback_snapshot.http.url" = "https://billing.example.com/v1"
+
+  Scenario: A calendar-only policy edit increments the version
+    Given policy payload as
+      """
+      {"transactionServiceName":"BillingService","transactionGroupName":"InvoiceGeneration",
+       "callbackId":"d5954046-3fbc-4b1b-8e8b-3599dd505632","retryCount":3,"retryInterval":{"fixed":{"intervalSeconds":30}},
+       "businessCalendar":{"timeZone":"UTC","weekdays":[1,2,3],"opensAt":"09:00","closesAt":"17:00"}}
+      """
+    Given ManagementService Http Request Method Put
+    Given ManagementService Http Request Url "/management/services/BillingService/groups/InvoiceGeneration/policy"
+    Given ManagementService Http Request Header Content-Type = "application/json; version=1.0"
+    When I invoke ManagementService Http Request
+    Then I should get ManagementService Http Response StatusCode = 200
+    Then Policy table column "version" = "2"
+    Then Policy table column "business_calendar.opensAt" = "09:00"
+
+  Scenario: History contains the calendar and custom delays of the new version
+    Given the follow sql statements
+      """
+      UPDATE policies SET version=2,delay_seconds=10,retry_interval='{"sequence":{"delaysSeconds":[10,20,30]}}',
+        business_calendar='{"timeZone":"UTC","weekdays":[1],"opensAt":"09:00","closesAt":"17:00"}';
+      """
+    Given ManagementService Http Request Method Get
+    Given ManagementService Http Request Url "/management/services/BillingService/groups/InvoiceGeneration/policy/history"
+    When I invoke ManagementService Http Request
+    Then I should get ManagementService Http Response StatusCode = 200
+    Then I should get ManagementService Response body.jsonpath "$.entries[0].definition.retryInterval.sequence.delaysSeconds[1]" = "20"
+    Then I should get ManagementService Response body.jsonpath "$.entries[0].definition.businessCalendar.timeZone" = "UTC"
+    Then I should get ManagementService Response body.jsonpath "$.entries[1].definition.retryInterval.fixed.intervalSeconds" = "30"
+
+  Scenario: Retrieve a saved manual-only policy and its calendar
+    Given the follow sql statements
+      """
+      UPDATE policies SET version=2,delay_seconds=null,retry_interval='{"manual":{}}',
+        business_calendar='{"timeZone":"UTC","weekdays":[1],"opensAt":"09:00","closesAt":"17:00"}';
+      """
+    Given ManagementService Http Request Method Get
+    Given ManagementService Http Request Url "/management/services/BillingService/groups/InvoiceGeneration/policy"
+    When I invoke ManagementService Http Request
+    Then I should get ManagementService Http Response StatusCode = 200
+    Then I should get ManagementService Response body.jsonpath "$.definition.retryInterval.manual" = "{}"
+    Then I should get ManagementService Response body.jsonpath "$.definition.businessCalendar.weekdays[0]" = "1"

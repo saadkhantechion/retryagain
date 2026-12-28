@@ -2,10 +2,6 @@ package cucumber.utils
 
 import com.typesafe.config.ConfigFactory
 import cats.effect.unsafe.implicits.global
-import cucumber.state.ScenarioState.current
-import retryagain.domain.TenantContext
-import retryagain.common.TenantDatabaseDefault
-import java.util.UUID
 import org.postgresql.ds.PGSimpleDataSource
 import scalikejdbc.*
 import smithy4s.Document
@@ -21,20 +17,12 @@ object PostgresUtils:
     ds.setPassword(database.getString("password"))
     ds
 
-  val tenants = Map(
-    "default" -> TenantContext.Default,
-    "acme"    -> TenantContext(new UUID(0L, 2L)),
-    "globex"  -> TenantContext(new UUID(0L, 3L))
-  )
-  val lifecycleFixture = TenantContext(UUID.fromString("11111111-1111-1111-1111-111111111111"))
-  lazy val database = new TenantDatabaseDefault:
-    override lazy val dataSource = PostgresUtils.dataSource
+  lazy val database = new retryagain.common.RequestDatabase(dataSource)
   lazy val migrator = new retryagain.migrator.FlywayMigrator:
     override lazy val source = PostgresUtils.dataSource
 
   private def transaction[A](operation: DBSession => A): A =
-    if current.platformScenario then DB(dataSource.getConnection).localTx(operation)
-    else database.localTx(current.currentTenant)(operation).unsafeRunSync()
+    database.localTx(operation).unsafeRunSync()
 
   private def requireTestDatabase()(implicit session: DBSession): Unit =
     val database = sql"select current_database()".map(_.string(1)).single.apply().get
@@ -43,31 +31,11 @@ object PostgresUtils:
   def resetSchema(): Unit =
     DB(dataSource.getConnection).localTx { implicit session =>
       requireTestDatabase()
-      (tenants.values.toList :+ lifecycleFixture).foreach { t =>
-        val schema = SQLSyntax.createUnsafely(t.schemaName)
-        sql"drop schema if exists $schema cascade".execute.apply()
-        ()
-      }
-      sql"drop schema if exists platform cascade".execute.apply()
-      sql"drop schema if exists public cascade".execute.apply()
-      sql"create schema public".execute.apply()
+      sql"drop schema if exists retryagain cascade".execute.apply()
       ()
     }
 
-  private def register(fixtures: Map[String, TenantContext], status: String)(using DBSession): Unit =
-    fixtures.foreach { case (label, t) =>
-      sql"""insert into platform.tenants(tenant_id, tenant_name, subdomain, status)
-        values(cast(${t.tenantId.toString} as uuid), $label, $label, $status)""".update.apply()
-      ()
-    }
-
-  def migrate(): Unit =
-    migrator.migrate()
-    DB(dataSource.getConnection).localTx { implicit session =>
-      requireTestDatabase()
-      register(tenants - "default", "PENDING")
-    }
-    migrator.migrate()
+  def migrate(): Unit = migrator.migrate()
 
   /** Let PostgreSQL JDBC handle statement boundaries, including semicolons inside quoted values. */
   private def insert(statements: String)(using DBSession): Unit =
@@ -79,28 +47,14 @@ object PostgresUtils:
   def executeInsert(statements: String): Unit =
     transaction(implicit session => insert(statements))
 
-  def insertFor(tenant: TenantContext, statements: String): Unit =
-    database.localTx(tenant)(implicit session => insert(statements)).unsafeRunSync()
-
-  def truncateTables(isolation: Boolean): Unit =
-    val fixtures = if isolation then tenants else Map("default" -> TenantContext.Default)
-    DB(dataSource.getConnection).localTx { implicit session =>
+  def truncateTables(): Unit =
+    transaction { implicit session =>
       requireTestDatabase()
-      sql"truncate table platform.tenants".execute.apply()
-      if !current.platformScenario then register(fixtures, "ACTIVE")
+      sql"""truncate table alert_events, alert_rules, archived_attempts, archived_outbox, archive_entries, archive_schedule, archive_runs,
+              recovery_audit, bulk_controls, bulk_outbox, bulk_retry_items, dead_letters, bulk_retry, retry_attempts, retry_outbox, retry_management, transactions,
+              configuration_history, app_users, policies, schedulers, callbacks restart identity""".execute.apply()
+      ()
     }
-    if !current.platformScenario then
-      fixtures.values.foreach { tenant =>
-        database
-          .localTx(tenant) { implicit session =>
-            requireTestDatabase()
-            sql"""truncate table archived_attempts, archived_outbox, archive_entries, archive_schedule, archive_runs,
-              recovery_audit, retry_attempts, retry_outbox, retry_management, transactions,
-              configuration_history, tenant_users, policies, schedulers, callbacks restart identity""".execute.apply()
-            ()
-          }
-          .unsafeRunSync()
-      }
 
   private def table(name: String): SQLSyntax =
     val identifier = name.toLowerCase(java.util.Locale.ROOT) match
@@ -110,8 +64,7 @@ object PostgresUtils:
       case "policy"      => "policies"
       case other         => other
     require(identifier.matches("[a-z_][a-z0-9_]*"), "Invalid table name")
-    if identifier == "tenant" || identifier == "tenants" then sqls"platform.tenants"
-    else SQLSyntax.createUnsafely("\"" + identifier + "\"")
+    SQLSyntax.createUnsafely("\"" + identifier + "\"")
 
   def policyScheduler(service: String, group: String): Option[String] =
     transaction { implicit session =>
@@ -121,16 +74,6 @@ object PostgresUtils:
         .apply()
         .getOrElse(throw new AssertionError(s"Missing policy $service / $group"))
     }
-
-  def countFor(tenant: TenantContext, name: String): Long =
-    database
-      .readOnly(tenant) { implicit session =>
-        sql"select count(*) from ${table(name)}".map(_.long(1)).single.apply().get
-      }
-      .unsafeRunSync()
-
-  def recordFor(tenant: TenantContext, name: String): Map[String, Document] =
-    database.localTx(tenant)(session => singleRecord(name)(using session)).unsafeRunSync()
 
   def count(name: String): Long =
     transaction { implicit session =>
@@ -157,9 +100,76 @@ object PostgresUtils:
       }
     }
 
+  def seedLoad(rows: Int): Unit = transaction { implicit session =>
+    requireTestDatabase()
+    sql"""insert into transactions(service,grp,id,original,payload_is_json,original_context,occurred_at,status)
+      select service,grp,gen_random_uuid(),'sample',false,'{"contractVersion":"1.0"}','2026-01-01T00:00:00Z','FAILED'
+      from policies cross join generate_series(1,$rows)""".update.apply()
+    sql"""insert into retry_management(service,grp,id,policy_id,policy_version,retry_limit,state,due,interval_snapshot,callback_snapshot)
+      select t.service,t.grp,t.id,p.policy_id,p.version,p.retry_count,'PENDING',t.occurred_at,p.retry_interval,c.endpoint
+      from transactions t join policies p using(service,grp) join callbacks c on p.callback_id=c.id""".update.apply()
+    ()
+  }
+
+  def verifyBatches(rows: Int, batches: Int): Unit = transaction { implicit session =>
+    val valid = sql"""select count(*) from bulk_retry where processed=$rows and accepted=$rows and revision=$batches"""
+      .map(_.int(1))
+      .single
+      .apply()
+      .get
+    assert(valid == 1, s"Expected $rows accepted across $batches generations")
+  }
+
+  def verifyLoad(rows: Int, state: String, revision: Int): Unit = transaction { implicit session =>
+    val matched = sql"""select count(*) from retry_management r where state=$state and revision=$revision and attempts=0
+      and (state<>'QUEUED' or exists(select 1 from retry_outbox o where o.retry_management_id=r.retry_management_id and o.revision=r.revision))
+      and (state<>'PENDING' or revision=0 or exists(select 1 from recovery_audit a where (a.service,a.grp,a.id,a.revision)=(r.service,r.grp,r.id,r.revision) and action='REPLAY'))"""
+      .map(_.int(1))
+      .single
+      .apply()
+      .get
+    assert(matched == rows, s"Expected $rows $state rows at revision $revision, got $matched")
+  }
+
+  def expiryExtended: Boolean =
+    transaction { implicit session =>
+      sql"""select expires_at = updated_at + interval '24 hours' and expires_at > now()
+            from retry_management""".map(_.boolean(1)).single.apply().get
+    }
+
   def completionDelay: Int =
     transaction { implicit session =>
       sql"""select extract(epoch from r.due-a.completed_at)::int
         from retry_management r join retry_attempts a using(retry_management_id)
         where a.started_at<=a.completed_at and r.last_attempt_at=a.completed_at""".map(_.int(1)).single.apply().get
+    }
+
+  def receiverState(service: String, group: String, id: String): Option[(String, String, String, Long, Boolean)] =
+    transaction { implicit session =>
+      sql"""select t.status,t.original,r.state,r.revision,
+          (r.due is not null) as scheduled from transactions t
+          join retry_management r using(service,grp,id)
+          join policies p on p.policy_id=r.policy_id and p.service=r.service and p.grp=r.grp
+          where t.service=$service and t.grp=$group and t.id=cast($id as uuid)"""
+        .map(row =>
+          (
+            row.string("status"),
+            row.string("original"),
+            row.string("state"),
+            row.long("revision"),
+            row.boolean("scheduled")
+          )
+        )
+        .single
+        .apply()
+    }
+
+  def calendarDue(candidate: java.time.Instant): java.time.Instant =
+    transaction { implicit session =>
+      sql"""select retry_open_at($candidate,'{"timeZone":"America/New_York","weekdays":[1,2,3,4,5],
+        "opensAt":"09:00","closesAt":"17:00","holidays":["2026-01-01"]}'::jsonb)"""
+        .map(_.timestamp(1).toInstant)
+        .single
+        .apply()
+        .get
     }

@@ -11,8 +11,4 @@ Docker / version     := "local"
 dockerBaseImage      := "eclipse-temurin:21-jre"
 dockerUpdateLatest   := false
 
-libraryDependencies ++= Seq(
-  "org.slf4j"              % "slf4j-simple" % "2.0.17",
-  "software.amazon.awssdk" % "kinesis"      % "2.31.78",
-  "software.amazon.awssdk" % "sts"          % "2.31.78"
-)
+libraryDependencies += "org.slf4j" % "slf4j-simple" % "2.0.17"

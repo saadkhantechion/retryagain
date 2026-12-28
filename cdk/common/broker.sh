@@ -8,6 +8,9 @@ data=/var/lib/kafka/data
 topic=retryagain.execution.v1
 login='org.apache.kafka.common.security.plain.PlainLoginModule required'
 admin="$login username=\"broker\" password=\"$ADMIN\" user_broker=\"$ADMIN\""
+if [[ -n ${INGRESS:-} ]]; then
+  admin+=" user_ingress=\"$INGRESS\" user_bulk=\"$BULK\" user_publisher=\"$PUBLISHER\""
+fi
 if [[ ${1:-start} == start ]]; then
 cat > server.properties <<EOF
 process.roles=broker,controller
@@ -73,6 +76,25 @@ case ${1:-start} in
     acl scheduler Write --topic "$topic"
     acl executor Read --topic "$topic"
     acl executor Read --group retryagain-executor-v1
+    if [[ -n ${INGRESS:-} ]]; then
+      ingress=retryagain.transactions.ingress
+      bulk=retryagain.bulk-retry
+      for stream in "$ingress" "$ingress.dlq" "$bulk" "$bulk.dlq"; do
+        kafka-topics.sh "${args[@]}" --create --if-not-exists --topic "$stream" \
+          --replication-factor "$RF" --partitions "$PARTITIONS" --config min.insync.replicas="$ISR" --config retention.ms="$RETENTION"
+      done
+      acl publisher Write --topic "$ingress"
+      acl ingress Read --topic "$ingress"
+      acl ingress Write --topic "$ingress.dlq"
+      acl ingress Read --group retryagain-ingress-v1
+      acl bulk Read --group retryagain-bulk-v1
+      acl bulk Read --topic "$ingress.dlq"
+      acl bulk Write --topic "$ingress"
+      for stream in "$bulk" "$bulk.dlq"; do
+        acl bulk Read --topic "$stream"
+        acl bulk Write --topic "$stream"
+      done
+    fi
     ;;
   check)
     description=$(kafka-topics.sh "${args[@]}" --describe --topic "$topic")

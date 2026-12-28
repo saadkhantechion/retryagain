@@ -34,9 +34,8 @@ const database = z.strictObject({
   host,
   port: z.number().int().min(1).max(65535).default(5432),
   name: z.string().regex(/^[a-zA-Z][a-zA-Z0-9_]{0,62}$/),
-  applicationSecretArn: secret.optional(),
+  applicationSecretArn: secret,
   migrationSecretArn: secret,
-  platformSecretArn: secret.optional(),
 });
 const kafka = z.strictObject({
   mode: z.literal("existing"),
@@ -47,10 +46,6 @@ const kafka = z.strictObject({
   consumerSecretArn: secret,
 });
 const count = z.number().int().positive();
-const shared = z.strictObject({
-  mode: z.literal("shared"),
-  parameterPrefix: z.string(),
-});
 const newNetwork = z.strictObject({
   mode: z.literal("create"),
   cidr: z
@@ -78,6 +73,7 @@ const newKafka = z.strictObject({
     .string()
     .regex(/^(?:t3a?|m[567]i?|c[567]i?|r[567]i?)\.[a-z0-9]+$/),
   brokerCount: count,
+  enableWorkers: z.boolean().optional(),
   storageGb: count.max(16384),
   storageType: z.literal("gp3"),
   replicationFactor: count,
@@ -88,8 +84,8 @@ const base = z
   .strictObject({
     application: z.literal("retryagain"),
     environment: z.enum(["dev", "prod"]),
-    deploymentType: z.enum(["saas", "onprem"]),
-    component: z.enum(["tenant", "platform", "onprem"]),
+    deploymentType: z.literal("onprem"),
+    component: z.literal("onprem"),
     aws: z.strictObject({
       bootstrapQualifier: z
         .string()
@@ -112,43 +108,16 @@ const base = z
   );
 const prereq = base
   .safeExtend({
-    network: z.discriminatedUnion("mode", [
-      network,
-      newNetwork,
-      shared.extend({
-        availabilityZones: count.min(2).max(6),
-        sharePublicSubnets: z.boolean().default(true),
-      }),
-    ]),
-    postgres: z.discriminatedUnion("mode", [
-      database,
-      newDatabase,
-      shared.extend({ applicationSecretArn: secret.optional() }),
-    ]),
-    kafka: z.discriminatedUnion("mode", [kafka, newKafka]).optional(),
+    network: z.discriminatedUnion("mode", [network, newNetwork]),
+    postgres: z.discriminatedUnion("mode", [database, newDatabase]),
+    kafka: z.discriminatedUnion("mode", [kafka, newKafka]),
   })
   .superRefine((c, ctx) => {
     const fail = (message: string) => ctx.addIssue({ code: "custom", message });
-    const prod = c.environment === "prod",
-      tenant = c.component === "tenant",
-      platform = c.component === "platform";
+    const prod = c.environment === "prod";
     const n = c.network,
       d = c.postgres,
       k = c.kafka;
-    if (tenant !== (n.mode === "shared") || tenant !== (d.mode === "shared"))
-      fail("Only SaaS tenant must use shared networking and PostgreSQL");
-    for (const [key, resource] of [
-      ["network", n],
-      ["postgres", d],
-    ] as const) {
-      if (
-        resource.mode === "shared" &&
-        resource.parameterPrefix !==
-          "/retryagain/" + c.environment + "/platform/" + key
-      )
-        fail("Wrong platform namespace");
-    }
-    if (platform === !!k) fail("Kafka belongs to tenant and OnPrem only");
     const zones = n.mode === "existing" ? n.zones.length : n.availabilityZones;
     if (prod && zones < 3) fail("Production needs three zones");
     if (
@@ -190,18 +159,10 @@ const prereq = base
       new Set(k.brokers.map((b) => b.host.toLowerCase())).size < 3
     )
       fail("Supply three production broker hosts");
-    if (
-      d.mode === "existing" &&
-      (platform !== !!d.platformSecretArn ||
-        platform === !!d.applicationSecretArn)
-    )
-      fail("Only the SaaS platform requires platformSecretArn");
     const refs = [
       ...(d.mode === "existing"
-        ? [d.migrationSecretArn, d.applicationSecretArn, d.platformSecretArn]
-        : d.mode === "shared"
-          ? [d.applicationSecretArn]
-          : []),
+        ? [d.migrationSecretArn, d.applicationSecretArn]
+        : []),
       ...(k?.mode === "existing"
         ? [k.consumerSecretArn, k.producerSecretArn]
         : []),
@@ -259,6 +220,10 @@ const runtime = base
   .safeExtend({
     startServices: z.boolean().default(false),
     compute: z.strictObject({ provider: z.literal("fargate") }),
+    ingressService: z
+      .string()
+      .regex(/^[A-Za-z][A-Za-z0-9_-]{0,127}$/)
+      .optional(),
     services: z.record(z.string(), service),
     migration: task.optional(),
     ingress: z.union([
@@ -406,28 +371,19 @@ const runtime = base
         code: "custom",
         message: "HTTPS certificate must match target account and region",
       });
-    if (
-      c.console.enabled &&
-      !c.services[c.component === "platform" ? "platform" : "management"]
-        ?.enabled
-    )
+    if (c.console.enabled && !c.services["management"]?.enabled)
       ctx.addIssue({
         code: "custom",
         message: "Console requires its administration service",
       });
-    const valid =
-      c.component === "platform"
-        ? ["platform"]
-        : ["receiver", "management", "scheduler", "executor"];
+    const valid = ["receiver", "management", "scheduler", "executor"];
+    if (c.ingressService) valid.push("kafkaReceiver", "bulkRetryWorker");
     if (
       Object.keys(c.services).length !== valid.length ||
       valid.some((name) => !Object.hasOwn(c.services, name))
     )
       ctx.addIssue({ code: "custom", message: "Service ownership mismatch" });
-    if (
-      !!c.migration !== (c.component !== "tenant") ||
-      (c.dns?.wildcard ?? false) !== (c.component === "tenant")
-    )
+    if (!c.migration || c.dns?.wildcard)
       ctx.addIssue({
         code: "custom",
         message: "Migration or DNS ownership mismatch",

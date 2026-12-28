@@ -1,6 +1,6 @@
 # MS13.3 Kafka on EC2
 
-The SaaS tenant and OnPrem prerequisite apps provision Kafka when kafka.mode is create. Platform deployments have no brokers. Imported clusters stay under the operator's control. This queue carries execution references. Customer callback destinations have separate settings.
+The prerequisite stack provisions EC2 Kafka when kafka.mode is create.
 
 ## Local acceptance
 
@@ -42,3 +42,9 @@ CloudWatch RetryAgain/Kafka publishes Ready per broker every minute. Five consec
 2. Stop the broker service, check for other users of the volume and unmount it cleanly before detaching. Use a reviewed infrastructure change for the same node in the same AZ, retaining its EBS volume and DNS record. Verify no competing attachment or running writer. Never force a detach or reformat an unrecognized disk.
 3. During the production outage verify a new write with acks=all succeeds. Allow DNS caches to expire after replacement. Compare metadata and offsets, verify the replacement catches up, then consume the acknowledged references. Require full ISR and healthy metrics before touching another node. If a check fails, stop the rollout, preserve the disk and restore the previous host configuration and matching identity.
 4. Stop dependent workers and remove runtime stacks first. Follow [retention and teardown](README.md#cost-and-teardown). Verify dev cleanup, production retention and continued availability of imported endpoints. Record retained volumes, snapshots, secrets and remaining costs.
+
+## Encrypted disk first boot
+
+The host checks the attached NVMe serial, partition count, signatures and first MiB before first-time initialization. A new encrypted EBS disk can fail the zero-prefix check. Check the CloudFormation volume ID, creation time, empty snapshot ID, intended EC2 attachment, absence of signatures, mounts and partitions and that this is a newly created, unused data disk. Never approve a previously used, restored, unreadable or unidentified volume. Investigate or replace uncertain disks.
+
+For a verified new disk only, use Session Manager as root to put its exact CloudFormation volume ID (vol-…) on a single line in /run/retryagain-initialize-volume with ownership root and mode 0600. The service retries automatically and consumes the permit before creating XFS. The permit does not override identity, partition, signature or I/O error checks. Verify the mount, topic check, CloudWatch Ready metric and absence of the permit afterwards. An existing XFS volume needs no permit.

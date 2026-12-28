@@ -66,6 +66,17 @@ services:
     image: retryagain-scheduler:@VERSION@
     build: ./images/scheduler
     environment: *worker
+  kafka-receiver:
+    image: retryagain-kafka-receiver:@VERSION@
+    build: ./images/kafka-receiver
+    environment: &ingress
+      <<: *worker
+      KAFKA_INGRESS_SERVICE: ${KAFKA_INGRESS_SERVICE:-BillingService}
+      KAFKA_INGRESS_TOPICS: ${KAFKA_INGRESS_TOPICS:-}
+  bulk-retry-worker:
+    image: retryagain-bulk-retry-worker:@VERSION@
+    build: ./images/bulk-retry-worker
+    environment: *ingress
   executor:
     image: retryagain-executor:@VERSION@
     build: ./images/executor
@@ -74,8 +85,8 @@ services:
     image: nginx:alpine
     ports: ["127.0.0.1:${CONSOLE_PORT:-4173}:8080"]
     volumes:
-      - ./tenant-console/dist:/usr/share/nginx/html:ro
-      - ./tenant-console/nginx.conf:/etc/nginx/conf.d/default.conf:ro
+      - ./retry-console/dist:/usr/share/nginx/html:ro
+      - ./retry-console/nginx.conf:/etc/nginx/conf.d/default.conf:ro
     depends_on:
       api: {condition: service_healthy}
       management: {condition: service_healthy}

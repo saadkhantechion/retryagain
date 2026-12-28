@@ -11,8 +11,9 @@
   },
   "include": [
     "common/**/*.ts",
-    "saas/**/*.ts",
-    "onprem/**/*.ts",
+    "*.ts",
+    "prerequisite/**/*.ts",
+    "runtime/**/*.ts",
     "test/**/*.ts"
   ]
 }

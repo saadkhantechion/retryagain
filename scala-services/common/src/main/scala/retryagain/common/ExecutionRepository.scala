@@ -17,7 +17,6 @@ final case class Delivery(
   // Stable even if a lost lease causes a replacement execution UUID.
   def key: String =
     val scope = List(
-      request.tenantId.toString,
       request.transactionServiceName.value,
       request.transactionGroupName.value,
       request.transactionUUID.toString,

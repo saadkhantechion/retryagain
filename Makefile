@@ -12,6 +12,10 @@ ftest-up: ## Start PostgreSQL for local functional tests and wait for readiness
 	@printf '%s\n' "SELECT 'CREATE DATABASE retryagain_ftests' WHERE NOT EXISTS (SELECT FROM pg_database WHERE datname = 'retryagain_ftests')" '\gexec' | \
 		$(FTEST_COMPOSE) exec -T db psql -X -U postgres -d postgres -v ON_ERROR_STOP=1
 
+.PHONY: load-test
+load-test: ## Measure receiver, scheduler and bulk worker using isolated PostgreSQL
+	cd scala-services && CUCUMBER_FILTER_TAGS=@load LOAD_ROWS=$${LOAD_ROWS:-2001} LOAD_SCHEDULER_BATCH=$${LOAD_SCHEDULER_BATCH:-100} LOAD_BULK_BATCH=$${LOAD_BULK_BATCH:-500} ./build.sh
+
 ftest-run: ## Run the JUnit Cucumber suite against the running test database
 	cd scala-services && sbt --server 'acceptanceTests/testOnly cucumber.features.CucumberTestRunner'
 
@@ -44,13 +48,10 @@ readiness-demo: recovery-demo ## Exercise management alerts, concurrent intake a
 operator-demo: export CHECK_OPERATORS = 1
 operator-demo: recovery-demo ## Verify audited pause, resume and manual replay after a timeout
 
-.PHONY: console-build console-up tenant-console-build platform-console-build
-console-build: tenant-console-build ## Build the tenant console
-
-tenant-console-build: ## Compile tenant-console
-platform-console-build: ## Compile platform-console
-tenant-console-build platform-console-build:
-	cd $(patsubst %-build,%,$@) && docker run --rm -v "$$PWD:/ui" -v "$$PWD/../console-login.ts:/console-login.ts:ro" -w /ui node:22-alpine sh -c 'npm ci --no-audit --no-fund && npm run build'
+.PHONY: console-build retry-console-build console-up
+console-build: retry-console-build ## Build retry-console
+retry-console-build: ## Compile the console
+	cd retry-console && docker run --rm -v "$$PWD:/ui" -v "$$PWD/../console-login.ts:/console-login.ts:ro" -w /ui node:22-alpine sh -c 'npm ci --no-audit --no-fund && npm run build'
 
 console-up: console-build ## Start the console and configured management and receiver APIs on localhost
 	cd scala-services && sbt --server migrator/Docker/publishLocal management/Docker/publishLocal receiver/Docker/publishLocal
@@ -65,41 +66,28 @@ console-demo: console-build ## Launch a disposable operator console with sample 
 console-down: ## Stop the console and APIs without removing database data
 	$(COMPOSE) --profile console stop console management api
 
-LOCAL_SAAS := docker compose -f local-saas-compose.yaml
+LOCAL := docker compose -f local-compose.yaml
+.PHONY: local-build local-up local-down local-update local-ps local-token clients-demo
+local-build: retry-console-build ## Build all local services and the console
+	cd scala-services && sbt --server migrator/Docker/publishLocal management/Docker/publishLocal receiver/Docker/publishLocal kafkaReceiver/Docker/publishLocal bulkRetryWorker/Docker/publishLocal scheduler/Docker/publishLocal executor/Docker/publishLocal
 
-.PHONY: localsaas-up localsaas-down
-localsaas-up: tenant-console-build platform-console-build ## Build and start both SaaS consoles and their services
-	cd scala-services && sbt --server migrator/Docker/publishLocal management/Docker/publishLocal platform/Docker/publishLocal receiver/Docker/publishLocal
-	bash scripts/localsaas-up.sh
+local-up: local-build ## Start the complete retry stack on localhost
+	bash scripts/local-up.sh
 
-localsaas-down: ## Stop the local SaaS stack and retain PostgreSQL data
-	$(LOCAL_SAAS) down
+local-down: ## Stop the stack and keep data
+	$(LOCAL) --profile demo down
 
-.PHONY: localsaas-update localsaas-help
-localsaas-update: ## Rebuild one running service, e.g. make localsaas-update SERVICE=retry-mgmt-service
-	@bash scripts/localsaas-update.sh "$${SERVICE:-}"
+local-ps: ## Show local service status
+	$(LOCAL) --profile demo ps -a
 
-localsaas-help: ## Show local SaaS commands and available service names
-	@printf '%s\n' \
-		'make localsaas-up                                  Start the full stack' \
-		'make localsaas-update SERVICE=retry-mgmt-service   Rebuild the management API' \
-		'make localsaas-update SERVICE=retry-receiver       Rebuild the HTTP receiver' \
-		'make localsaas-update SERVICE=retry-console        Rebuild the tenant console' \
-		'make localsaas-update SERVICE=platform-console     Rebuild the platform console' \
-		'make localsaas-update SERVICE=retry-platform-service  Rebuild the platform API' \
-		'make localsaas-down                                Stop the stack and retain the database' \
-		'Updates keep current ports and credentials. The migrator and database stay untouched.'
+local-token: ## Show the current temporary local operator token
+	@$(LOCAL) exec -T local-issuer cat /run/local/operator && echo
 
-.PHONY: clients-demo
-clients-demo: tenant-console-build platform-console-build ## Verify client grants and credential rotation in a disposable local stack
-	cd scala-services && sbt --server migrator/Docker/publishLocal management/Docker/publishLocal platform/Docker/publishLocal receiver/Docker/publishLocal
+local-update: ## Rebuild one service with SERVICE=retry-console, retry-mgmt-service, retry-receiver, kafka-receiver, bulk-retry-worker, scheduler or executor
+	@bash scripts/local-update.sh "$${SERVICE:-}"
+
+clients-demo: local-build ## Exercise local API client administration
 	bash scripts/check-clients.sh
-
-.PHONY: tenant-recovery-demo
-tenant-recovery-demo: ## Verify shared tenant isolation across worker restarts and Kafka replay
-	cd scala-services && sbt --server migrator/Docker/publishLocal receiver/Docker/publishLocal scheduler/Docker/publishLocal executor/Docker/publishLocal
-	bash scripts/check-tenant-recovery.sh
-
 
 export CONFIG ENV
 .PHONY: kafka-test
@@ -112,31 +100,7 @@ cdk-test: ## Validate CDK configuration and stack boundaries
 
 cdk-prerequisite-test: cdk-test
 cdk-prerequisite-synth: ## Compatibility alias for OnPrem synthesis
-	CONFIG="$${CONFIG:-$${CDK_CONFIG:+cdk/onprem/prerequisite/$$CDK_CONFIG}}" bash cdk/run.sh onprem-prerequisite-synth
-
-.PHONY: saas-platform-prerequisite-synth saas-platform-prerequisite-deploy
-saas-platform-prerequisite-synth: ## Synthesize saas-platform-prerequisite with ENV or CONFIG
-	bash cdk/run.sh $@
-saas-platform-prerequisite-deploy: ## Verify AWS account and deploy saas-platform-prerequisite
-	bash cdk/run.sh $@
-
-.PHONY: saas-platform-runtime-synth saas-platform-runtime-deploy
-saas-platform-runtime-synth: ## Synthesize saas-platform-runtime with ENV or CONFIG
-	bash cdk/run.sh $@
-saas-platform-runtime-deploy: ## Verify AWS account and deploy saas-platform-runtime
-	bash cdk/run.sh $@
-
-.PHONY: saas-tenant-prerequisite-synth saas-tenant-prerequisite-deploy
-saas-tenant-prerequisite-synth: ## Synthesize saas-tenant-prerequisite with ENV or CONFIG
-	bash cdk/run.sh $@
-saas-tenant-prerequisite-deploy: ## Verify AWS account and deploy saas-tenant-prerequisite
-	bash cdk/run.sh $@
-
-.PHONY: saas-tenant-runtime-synth saas-tenant-runtime-deploy
-saas-tenant-runtime-synth: ## Synthesize saas-tenant-runtime with ENV or CONFIG
-	bash cdk/run.sh $@
-saas-tenant-runtime-deploy: ## Verify AWS account and deploy saas-tenant-runtime
-	bash cdk/run.sh $@
+	CONFIG="$${CONFIG:-$${CDK_CONFIG:+cdk/prerequisite/$$CDK_CONFIG}}" bash cdk/run.sh onprem-prerequisite-synth
 
 .PHONY: onprem-prerequisite-synth onprem-prerequisite-deploy
 onprem-prerequisite-synth: ## Synthesize onprem-prerequisite with ENV or CONFIG
@@ -150,11 +114,11 @@ onprem-runtime-synth: ## Synthesize onprem-runtime with ENV or CONFIG
 onprem-runtime-deploy: ## Verify AWS account and deploy onprem-runtime
 	bash cdk/run.sh $@
 
-.PHONY: onprem-runtime-publish saas-platform-runtime-publish saas-tenant-runtime-publish onprem-runtime-migrate saas-platform-runtime-migrate
-onprem-runtime-publish saas-platform-runtime-publish saas-tenant-runtime-publish: ## Publish packaged images to ECR (POSTGRES_CA=/path/to/bundle.pem, optional SERVICE)
+.PHONY: onprem-runtime-publish onprem-runtime-migrate
+onprem-runtime-publish: ## Publish packaged images to ECR (POSTGRES_CA=/path/to/bundle.pem, optional SERVICE)
 	bash cdk/run.sh $@
 
-onprem-runtime-migrate saas-platform-runtime-migrate: ## Run the deployed Flyway task and verify its exit status
+onprem-runtime-migrate: ## Run the deployed Flyway task and verify its exit status
 	bash cdk/run.sh $@
 
 .PHONY: release release-check
@@ -167,4 +131,24 @@ release-check: ## Exercise the extracted release in disposable Compose and synth
 .PHONY: onprem-preflight
 onprem-preflight: ## Check paired first-install profiles offline (PREREQ_CONFIG and RUNTIME_CONFIG)
 	@test -f "$(PREREQ_CONFIG)" && test -f "$(RUNTIME_CONFIG)" || { echo "Provide PREREQ_CONFIG and RUNTIME_CONFIG JSON paths"; exit 2; }
-	docker run --rm -v "$(CURDIR)/cdk:/app" -v "$(abspath $(PREREQ_CONFIG)):/prereq.json:ro" -v "$(abspath $(RUNTIME_CONFIG)):/runtime.json:ro" -w /app node:22-alpine sh -ec 'npm ci --ignore-scripts --no-audit --no-fund && npm run build && node dist/onprem/preflight.js /prereq.json /runtime.json'
+	docker run --rm -v "$(CURDIR)/cdk:/app" -v "$(abspath $(PREREQ_CONFIG)):/prereq.json:ro" -v "$(abspath $(RUNTIME_CONFIG)):/runtime.json:ro" -w /app node:22-alpine sh -ec 'npm ci --ignore-scripts --no-audit --no-fund && npm run build && node dist/preflight.js /prereq.json /runtime.json'
+
+.PHONY: local-demo
+local-demo: ## Create a local no-op policy and verify three attempts in the console API
+	python3 scripts/local-demo.py
+
+.PHONY: local-http-demo
+local-http-demo: ## Verify one HTTP callback and automatic success acknowledgment
+	python3 scripts/local-demo.py --http
+
+.PHONY: local-kafka-demo
+local-kafka-demo: ## Verify console Kafka submission, scheduling and direct Kafka SUCCESS
+	python3 scripts/local-demo.py --kafka
+
+.PHONY: local-bulk-demo
+local-bulk-demo: ## Verify asynchronous retries, throttling, controls and scheduler delivery
+	python3 scripts/local-demo.py --bulk
+
+.PHONY: aws-sender-token
+aws-sender-token: ## Copy the AWS pilot BillingService sender token to the macOS clipboard
+	AWS_PROFILE=megaphone-admin python3 scripts/pilot-sender-token.py

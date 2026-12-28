@@ -8,10 +8,10 @@ Feature: Cognito console login
     Then I should get ManagementService Http Response StatusCode = 200
     Then I should get ManagementService Response body.jsonpath "$.clientId" = "console"
 
-  Scenario Outline: Verify signed access tokens before tenant role lookup
+  Scenario Outline: Verify signed access tokens before user role lookup
     Given the follow sql statements
       """
-      INSERT INTO tenant_users(subject,role,enabled,changed_by) VALUES ('test-user','viewer',true,'owner');
+      INSERT INTO app_users(subject,role,enabled,changed_by) VALUES ('test-user','viewer',true,'owner');
       """
     Given the API caller uses "<identity>" credentials
     Given ManagementService Http Request Method Get
@@ -26,8 +26,6 @@ Feature: Cognito console login
       | pool id         | callbacks | 401    |
       | pool client     | callbacks | 401    |
       | pool ambiguous  | callbacks | 401    |
-      | pool other      | callbacks | 403    |
-      | pool platform   | callbacks | 401    |
       | pool expired    | callbacks | 401    |
       | pool forged     | callbacks | 401    |
       | pool missing    | callbacks | 401    |
@@ -38,19 +36,6 @@ Feature: Cognito console login
     Given ManagementService Http Request Url "/management/users"
     When I invoke ManagementService Http Request
     Then I should get ManagementService Http Response StatusCode = 200
-
-  Scenario Outline: Platform login requires a platform group
-    Given the API caller uses "<identity>" credentials
-    Given PlatformService Http Request Method Get
-    Given PlatformService Http Request Url "/platform/tenants"
-    Given PlatformService Http Request Header Host = "admin.retryagain.test"
-    When I invoke PlatformService Http Request
-    Then I should get PlatformService Http Response StatusCode = <status>
-
-    Examples:
-      | identity      | status |
-      | pool platform | 200    |
-      | pool member   | 401    |
 
   Scenario Outline: Only the assigned Cognito machine client can send failures
     Given the API caller uses "<identity>" credentials

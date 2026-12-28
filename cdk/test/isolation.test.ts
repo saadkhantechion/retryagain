@@ -44,72 +44,25 @@ function references(t: Template): string[] {
     .filter((s): s is string => !!s?.startsWith("/retryagain/"));
 }
 for (const stage of ["dev", "prod"]) {
-  for (const component of ["onprem", "platform", "tenant"] as const) {
-    test(component + " " + stage + " owns only assigned infrastructure", () => {
-      const p = synth(
-        component,
-        "prerequisite",
-        config(component, "prerequisite", stage),
-      );
-      const r = synth(
-        component,
-        "runtime",
-        config(component, "runtime", stage),
-      );
-      const platform = component === "platform",
-        tenant = component === "tenant";
-      p.resourceCountIs("AWS::EC2::VPC", tenant ? 0 : 1);
-      p.resourceCountIs("AWS::RDS::DBInstance", tenant ? 0 : 1);
-      p.resourceCountIs(
-        "AWS::EC2::Instance",
-        platform ? 0 : stage === "prod" ? 3 : 1,
-      );
-      p.resourceCountIs("AWS::ECR::Repository", platform ? 2 : tenant ? 4 : 5);
-      p.resourceCountIs("AWS::ECS::Service", 0);
-      r.resourceCountIs("AWS::RDS::DBInstance", 0);
-      r.resourceCountIs("AWS::EC2::Instance", 0);
-      r.resourceCountIs(
-        "AWS::ECS::TaskDefinition",
-        platform ? 2 : tenant ? 4 : 5,
-      );
-      r.resourceCountIs("AWS::ECS::Service", platform ? 1 : 4);
-      const outputs = p.toJSON().Outputs;
-      assert.equal(!!outputs.MigratorRepositoryUri, !tenant);
-      assert.equal(!!outputs.PlatformRepositoryUri, platform);
-      assert.equal(!!outputs.ApplicationSecretArn, !platform);
-      assert.equal(!!outputs.KafkaTopic, !platform);
-      assert.equal(!!outputs.PlatformSecretArn, platform);
-      const keys = published(p);
-      assert.ok(
-        keys.every((k) =>
-          k.startsWith("/retryagain/" + stage + "/" + component + "/"),
-        ),
-      );
-      assert.ok(references(r).length > 5);
-      for (const key of references(r))
-        assert.ok(keys.includes(key), "missing " + key);
-      if (!tenant) assert.deepEqual(references(p), []);
-      else {
-        const provider = published(
-          synth(
-            "platform",
-            "prerequisite",
-            config("platform", "prerequisite", stage),
-          ),
-        );
-        assert.ok(references(p).length >= 7);
-        for (const k of references(p))
-          assert.ok(provider.includes(k), "missing " + k);
-      }
-      for (const app of [p, r])
-        assert.ok(!JSON.stringify(app.toJSON()).includes("Fn::ImportValue"));
-      for (const service of Object.values(r.findResources("AWS::ECS::Service")))
-        assert.equal(service.Properties.DesiredCount, 0);
-    });
-  }
+  test("Self-contained infrastructure " + stage, () => {
+    const p = synth(
+      "onprem",
+      "prerequisite",
+      config("onprem", "prerequisite", stage),
+    );
+    const r = synth("onprem", "runtime", config("onprem", "runtime", stage));
+    p.resourceCountIs("AWS::EC2::VPC", 1);
+    p.resourceCountIs("AWS::RDS::DBInstance", 1);
+    p.resourceCountIs("AWS::EC2::Instance", stage === "prod" ? 3 : 1);
+    p.resourceCountIs("AWS::ECR::Repository", 5);
+    r.resourceCountIs("AWS::ECS::Service", 4);
+    r.resourceCountIs("AWS::ECS::TaskDefinition", 5);
+    assert.deepEqual(references(p), []);
+    for (const key of references(r)) assert.ok(published(p).includes(key));
+  });
 }
 test("active sizing, service selection, image tag and scaling come from JSON", () => {
-  const c = config("tenant", "runtime");
+  const c = config("onprem", "runtime");
   c.startServices = true;
   c.services.scheduler.enabled = false;
   c.console.enabled = false;
@@ -120,7 +73,7 @@ test("active sizing, service selection, image tag and scaling come from JSON", (
     desiredCount: 3,
     maxCount: 7,
   });
-  const t = synth("tenant", "runtime", c);
+  const t = synth("onprem", "runtime", c);
   t.resourceCountIs("AWS::ECS::Service", 3);
   t.resourceCountIs("AWS::S3::Bucket", 0);
   t.hasResourceProperties("AWS::ECS::TaskDefinition", {
@@ -153,52 +106,17 @@ test("custom instance sizes, storage and topic settings take effect", () => {
   t.hasResourceProperties("AWS::EC2::Volume", { Size: 121 });
   assert.match(JSON.stringify(t.toJSON()), /partitions.*9/);
 });
-test("reject incompatible profiles before creating resources", () => {
-  const platform = config("platform", "prerequisite"),
-    tenant = config("tenant", "prerequisite"),
-    prod = config("onprem", "prerequisite", "prod");
-  for (const invalid of [
-    { ...platform, kafka: tenant.kafka },
-    { ...tenant, network: platform.network },
-    {
-      ...tenant,
-      postgres: {
-        ...tenant.postgres,
-        parameterPrefix: "/retryagain/prod/platform/postgres",
-      },
-    },
-    { ...prod, postgres: { ...prod.postgres, multiAz: false } },
-    { ...prod, kafka: { ...prod.kafka, replicationFactor: 4 } },
-    { ...prod, network: { ...prod.network, natGateways: 1 } },
-    { ...prod, aws: { ...prod.aws, accountId: "123" } },
-    { ...prod, password: "bad" },
-    { ...prod, deploymentType: "saas" },
-  ])
-    assert.throws(() => parse(invalid.component, "prerequisite", invalid));
-  assert.throws(() => parse("tenant", "prerequisite", platform));
-  const r = config("tenant", "runtime");
-  for (const change of [
-    { cpu: 256, memoryMb: 1536 },
-    { cpu: 513 },
-    { minCount: 3 },
-    { desiredCount: 7 },
-    { imageTag: "" },
-  ])
-    assert.throws(() =>
-      parse("tenant", "runtime", {
-        ...r,
-        services: {
-          ...r.services,
-          executor: { ...r.services.executor, ...change },
-        },
-      }),
-    );
+test("reject incomplete profiles", () => {
+  const p = config("onprem", "prerequisite"),
+    r = config("onprem", "runtime");
   assert.throws(() =>
-    parse("tenant", "runtime", {
-      ...r,
-      migration: config("platform", "runtime").migration,
-    }),
+    parse("onprem", "prerequisite", { ...p, kafka: undefined }),
   );
+  assert.throws(() =>
+    parse("onprem", "runtime", { ...r, migration: undefined }),
+  );
+  assert.throws(() => parse("onprem", "runtime", { ...r, services: {} }));
+  assert.throws(() => parse("onprem", "runtime", { ...r, component: "other" }));
 });
 test("deployment guard checks account, region and assembly identity", () => {
   const account = "123456789012",
@@ -225,8 +143,8 @@ for (const stage of ["dev", "prod"]) {
       stage +
       " node to its own EBS volume and quorum",
     () => {
-      const data = config("tenant", "prerequisite", stage);
-      const t = synth("tenant", "prerequisite", data);
+      const data = config("onprem", "prerequisite", stage);
+      const t = synth("onprem", "prerequisite", data);
       const nodes = Object.values(t.findResources("AWS::EC2::Instance"));
       const count = data.kafka.brokerCount;
       assert.equal(nodes.length, count);
@@ -313,7 +231,7 @@ test("only the two execution workers receive SASL credentials and TLS trust", ()
   assert.equal(workers, 2);
 });
 import { images, migrationNetwork, verifyExit } from "../common/release";
-for (const component of ["platform", "tenant", "onprem"] as const) {
+for (const component of ["onprem"] as const) {
   test(component + " dashboard, host isolation and HTTPS routing", () => {
     const c = config(component, "runtime");
     const t = synth(component, "runtime", c);
@@ -340,9 +258,9 @@ for (const component of ["platform", "tenant", "onprem"] as const) {
     const rules = JSON.stringify(
       t.findResources("AWS::ElasticLoadBalancingV2::ListenerRule"),
     );
-    assert.equal(rules.includes("/platform/*"), component === "platform");
-    assert.equal(rules.includes("/transactions"), component !== "platform");
-    assert.equal(rules.includes("/management/*"), component !== "platform");
+    assert.equal(rules.includes("/platform/*"), false);
+    assert.equal(rules.includes("/transactions"), true);
+    assert.equal(rules.includes("/management/*"), true);
     assert.equal(rules.includes("admin."), component !== "onprem");
     assert.ok(rules.includes("/assets/*"));
     for (const s of Object.values(t.findResources("AWS::ECS::Service"))) {
@@ -358,7 +276,7 @@ for (const component of ["platform", "tenant", "onprem"] as const) {
     const r = parse(component, "runtime", c);
     assert.equal(
       images(r).some((i) => i.name === "migrator"),
-      component !== "tenant",
+      true,
     );
     assert.throws(() => images(r, "bogus"));
     c.aws.accountId = "222233334444";
@@ -382,7 +300,7 @@ test("migration task fails closed on placement and exit status", () => {
 });
 
 test("Cognito settings reach only the console API for each runtime", () => {
-  for (const component of ["platform", "tenant", "onprem"] as const) {
+  for (const component of ["onprem"] as const) {
     const c = config(component, "runtime");
     c.auth.cognito = {
       issuer: "https://cognito-idp.us-east-1.amazonaws.com/us-east-1_Example",
@@ -400,10 +318,7 @@ test("Cognito settings reach only the console API for each runtime", () => {
         );
         if (vars.length) {
           found++;
-          assert.equal(
-            container.Name,
-            component === "platform" ? "Platform" : "Management",
-          );
+          assert.equal(container.Name, "Management");
           assert.equal(vars.length, 3);
         }
       }
@@ -419,7 +334,7 @@ test("Cognito settings reach only the console API for each runtime", () => {
   }
 });
 
-import { firstInstall } from "../onprem/preflight";
+import { firstInstall } from "../preflight";
 test("OnPrem first install rejects samples, mismatched profiles and early startup", () => {
   const p = parse("onprem", "prerequisite", config("onprem", "prerequisite"));
   const r = parse("onprem", "runtime", config("onprem", "runtime"));
@@ -445,7 +360,7 @@ test("OnPrem first install rejects samples, mismatched profiles and early startu
 });
 function pilot() {
   return JSON.parse(
-    readFileSync("onprem/runtime/config/cloudfront.example.json", "utf8"),
+    readFileSync("runtime/config/cloudfront.example.json", "utf8"),
   );
 }
 test("Domain-free pilot restricts viewers and routes authenticated requests to the private ALB", () => {
@@ -491,7 +406,7 @@ test("Domain-free pilot restricts viewers and routes authenticated requests to t
   assert.ok(t.toJSON().Outputs.ConsoleUrl);
   assert.ok(!JSON.stringify(t.toJSON()).includes("PublicSubnetIds"));
 });
-test("CloudFront rejects missing protection, custom DNS, unsupported regions and SaaS", () => {
+test("CloudFront rejects missing protection, custom DNS, unsupported regions", () => {
   const c = pilot();
   const invalid = (x: any) =>
     assert.throws(() => parse("onprem", "runtime", x));
@@ -505,11 +420,6 @@ test("CloudFront rejects missing protection, custom DNS, unsupported regions and
     invalid({ ...c, ingress: { ...c.ingress, ...override } });
   invalid({ ...c, dns: { domainName: "pilot.test", wildcard: false } });
   invalid({ ...c, aws: { ...c.aws, region: "us-west-2" } });
-  const saas = config("platform", "runtime");
-  delete saas.dns;
-  assert.throws(() =>
-    parse("platform", "runtime", { ...saas, ingress: c.ingress }),
-  );
 });
 test("Direct ALB defaults to internal and supports explicit public or legacy scheme", () => {
   const c = config("onprem", "runtime");
@@ -623,6 +533,37 @@ test("Managed OnPrem identity separates administrators from submitters", () => {
       parse("onprem", "runtime", c),
     ).some((i) => i.includes("Align")),
   );
-  const saas = config("tenant", "runtime");
-  assert.throws(() => parse("tenant", "runtime", { ...saas, auth: c.auth }));
+});
+
+test("Optional ingestion and bulk services have dedicated logins and matching repositories", () => {
+  const p = config("onprem", "prerequisite");
+  p.kafka.enableWorkers = true;
+  const r = config("onprem", "runtime");
+  r.ingressService = "BillingService";
+  for (const key of ["kafkaReceiver", "bulkRetryWorker"])
+    r.services[key] = { ...r.services.executor, enabled: true };
+  const base = synth("onprem", "prerequisite", p);
+  const app = synth("onprem", "runtime", r);
+  base.resourceCountIs("AWS::ECR::Repository", 7);
+  app.resourceCountIs("AWS::ECS::Service", 6);
+  const keys = published(base);
+  for (const key of references(app)) assert.ok(keys.includes(key), key);
+  for (const name of ["Receiver", "KafkaReceiver", "BulkRetryWorker"]) {
+    const task =
+      app.toJSON().Resources[name + "Task"].Properties.ContainerDefinitions;
+    const env = task[0].Environment;
+    assert.ok(
+      env.some(
+        (e: any) =>
+          e.Name === "KAFKA_SECURITY_PROTOCOL" && e.Value === "SASL_SSL",
+      ),
+    );
+    assert.ok(
+      env.some(
+        (e: any) =>
+          e.Name === "KAFKA_INGRESS_SERVICE" && e.Value === "BillingService",
+      ),
+    );
+    assert.ok(keys.some((k) => k.endsWith("/" + name + "KafkaSecretArn")));
+  }
 });

@@ -35,3 +35,21 @@ fi
 grep -E '^(NODE|HOST|VOTERS|RF|ISR|PARTITIONS|RETENTION)=' "$PROFILE" >settings
 jq -er '["cluster","admin","producer","consumer"][] as $k | ($k|ascii_upcase)+"="+(.[$k]|rtrimstr("\n")|@sh)' identity.json >> settings
 rm -f identity.json
+
+# Independent clients for the optional ingestion and bulk workers.
+if [[ -n ${INGRESS_ARN:-} ]]; then
+  worker_login() {
+    local key=$1 user=$2 arn=$3
+    if ! get "$arn" >worker.json; then
+      [[ $NODE == 1 ]]
+      openssl rand -hex 24 | jq -Rn --arg user "$user" --rawfile ca ca.pem \
+        '{username:$user,password:input,ca:($ca|@base64)}' >worker.json
+      put "$arn" worker.json
+    fi
+    jq -er --arg key "$key" --arg user "$user" 'select(.username==$user and (.password|test("^[0-9a-f]{48}$"))) | $key+"="+.password' worker.json >>settings
+    rm -f worker.json
+  }
+  worker_login INGRESS ingress "$INGRESS_ARN"
+  worker_login BULK bulk "$BULK_ARN"
+  worker_login PUBLISHER publisher "$PUBLISHER_ARN"
+fi

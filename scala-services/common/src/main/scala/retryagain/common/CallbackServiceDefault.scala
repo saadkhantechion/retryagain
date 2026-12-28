@@ -32,8 +32,32 @@ trait CallbackServiceDefault extends CallbackService:
     }
   }
 
+  private def broker(address: String): Boolean =
+    Try(URI.create("kafka://" + address.trim)).toOption.exists { uri =>
+      uri.getHost != null && uri.getPort > 0 && uri.getPort <= 65535 &&
+      uri.getRawUserInfo == null && uri.getRawPath.isEmpty && uri.getRawQuery == null && uri.getRawFragment == null
+    }
+
+  private def messagingDestination(
+      target: String,
+      region: String,
+      role: Option[String],
+      group: Option[String],
+      queue: Boolean
+  ): Boolean =
+    val partition =
+      if region.startsWith("cn-") then "aws-cn" else if region.startsWith("us-gov-") then "aws-us-gov" else "aws"
+    val suffix  = if partition == "aws-cn" then "amazonaws.com.cn" else "amazonaws.com"
+    val prefix  = if queue then s"https://sqs.$region.$suffix/" else s"arn:$partition:sns:$region:"
+    val pattern = if queue then "[0-9]{12}/" else "[0-9]{12}:"
+    region.matches("[a-z]{2}(-[a-z]+)+-[0-9]+") && target.startsWith(prefix) &&
+    target.substring(prefix.length).matches(pattern + "[A-Za-z0-9_-]+([.]fifo)?") &&
+    target.length - prefix.length - 13 <= (if queue then 80 else 256) &&
+    role.forall(alias) && group.forall(g => target.endsWith(".fifo") && g.matches("[!-~]{1,128}"))
+
   private def validate(definition: CallbackDefinition): IO[Unit] =
     val valid = definition.endpoint match
+      case CallbackEndpoint.NoopCase(_) => true
       case CallbackEndpoint.HttpCase(v) =>
         Try(URI.create(v.url)).toOption.exists { uri =>
           val http = "http".equalsIgnoreCase(uri.getScheme) || "https".equalsIgnoreCase(uri.getScheme)
@@ -41,9 +65,20 @@ trait CallbackServiceDefault extends CallbackService:
           uri.getPort != 0 && uri.getPort <= 65535 && uri.getFragment == null && safeQuery(uri) &&
           v.authRef.forall(ref => alias(ref) && uri.getScheme == "https")
         }
-      case CallbackEndpoint.KafkaCase(v) => alias(v.clusterRef) && !v.topic.isBlank
+      case CallbackEndpoint.KafkaCase(v) =>
+        val validCluster = (v.clusterRef, v.bootstrapServers) match
+          case (Some(ref), None) => alias(ref) && v.securityProtocol.isEmpty && v.authRef.isEmpty
+          case (None, Some(servers)) =>
+            servers
+              .split(",", -1)
+              .forall(broker) && ((v.authRef.isEmpty && v.securityProtocol.forall(Set("PLAINTEXT", "SSL"))) ||
+              (v.authRef.exists(alias) && v.securityProtocol.exists(Set("SSL", "SASL_SSL"))))
+          case _ => false
+        validCluster && v.topic.matches("[A-Za-z0-9._-]{1,249}") && v.topic != "." && v.topic != ".."
+      case CallbackEndpoint.SqsCase(v) => messagingDestination(v.queueUrl, v.region, v.roleRef, v.messageGroupId, true)
+      case CallbackEndpoint.SnsCase(v) => messagingDestination(v.topicArn, v.region, v.roleRef, v.messageGroupId, false)
       case CallbackEndpoint.KinesisCase(v) =>
-        !v.streamName.isBlank && !v.region.isBlank && v.roleRef.forall(alias)
+        !v.streamName.isBlank && v.region.matches("[a-z]{2}(-[a-z]+)+-[0-9]+") && v.roleRef.forall(alias)
     IO.raiseWhen(definition.name.isBlank || !valid)(InvalidConfiguration())
 
   def createCallback(definition: CallbackDefinition): IO[CallbackResult] =
@@ -64,3 +99,8 @@ trait CallbackServiceDefault extends CallbackService:
   def deleteCallback(id: UUID): IO[Unit] =
     Storage(repository.deleteCallback(id), CallbackConflict())
       .flatMap(deleted => IO.raiseUnless(deleted)(CallbackNotFound()))
+
+  lazy val connections: CallbackConnections
+  def credentials: IO[List[CallbackCredential]] = connections.credentials
+  def testConnection(id: UUID): IO[TestCallbackConnectionOutput] =
+    getCallback(id).flatMap(result => connections.test(result.callback.endpoint))

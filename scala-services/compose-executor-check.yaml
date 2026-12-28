@@ -1,26 +1,69 @@
-services:
-  executor:
-    environment:
-      AWS_ENDPOINT_URL_KINESIS: http://sink:8000
+x-sink: &sinkSettings
+      CALLBACK_ENDPOINT_SQS: http://sink:8000
+      CALLBACK_ENDPOINT_SNS: http://sink:8000
+      CALLBACK_ALLOW_LOCAL_HTTP: "true"
+      CALLBACK_ENDPOINT_KINESIS: http://sink:8000
       CALLBACK_KAFKA_LOCAL: kafka:9092
       JAVA_TOOL_OPTIONS: "-Daws.cborEnabled=false"
       AWS_ACCESS_KEY_ID: dummy
       AWS_SECRET_ACCESS_KEY: dummy
       AWS_EC2_METADATA_DISABLED: "true"
+services:
+  management:
+    environment: *sinkSettings
+  executor:
+    environment: *sinkSettings
   sink:
     image: python:3.13-alpine
     command:
       - python
       - -c
       - |
-        import base64, http.server, json, uuid
+        import base64, http.server, json, uuid, hashlib, urllib.parse
         class Handler(http.server.BaseHTTPRequestHandler):
+            def do_HEAD(self):
+                self.send_response(204 if self.path == "/callback" else 404)
+                self.end_headers()
             def do_POST(self):
                 data = self.rfile.read(int(self.headers["Content-Length"]))
+                mime = "application/x-amz-json-1.1"
                 if self.path == "/callback":
                     uuid.UUID(self.headers["Idempotency-Key"])
                     assert data == b"opaque"
                     body = b""
+                elif self.headers.get("X-Amz-Target", "").endswith(".GetQueueAttributes"):
+                    assert "billing" in json.loads(data)["QueueUrl"]
+                    mime = "application/x-amz-json-1.0"
+                    body = b'{"Attributes":{"QueueArn":"arn:aws:sqs:us-east-1:123456789012:billing"}}'
+                elif self.headers.get("X-Amz-Target", "").endswith(".DescribeStreamSummary"):
+                    assert json.loads(data)["StreamName"] == "billing"
+                    body = b'{"StreamDescriptionSummary":{"StreamStatus":"ACTIVE"}}'
+                elif b"Action=GetTopicAttributes" in data:
+                    assert "billing" in dict(urllib.parse.parse_qsl(data.decode()))["TopicArn"]
+                    mime = "text/xml"
+                    body = b'<GetTopicAttributesResponse xmlns="http://sns.amazonaws.com/doc/2010-03-31/"><GetTopicAttributesResult/></GetTopicAttributesResponse>'
+                elif self.headers.get("X-Amz-Target", "").endswith(".SendMessage"):
+                    record = json.loads(data)
+                    assert record["MessageBody"] == "opaque"
+                    assert record["QueueUrl"] in ["https://sqs.us-east-1.amazonaws.com/123456789012/billing"+s for s in ("",".fifo")]
+                    if record["QueueUrl"].endswith(".fifo"):
+                        uuid.UUID(record["MessageGroupId"])
+                        uuid.UUID(record["MessageDeduplicationId"])
+                    else:
+                        assert "MessageGroupId" not in record and "MessageDeduplicationId" not in record
+                    mime = "application/x-amz-json-1.0"
+                    body = json.dumps({"MD5OfMessageBody":hashlib.md5(b"opaque").hexdigest(),"MessageId":str(uuid.uuid4())}).encode()
+                elif self.headers.get_content_type() == "application/x-www-form-urlencoded":
+                    record = dict(urllib.parse.parse_qsl(data.decode()))
+                    assert record["Action"] == "Publish" and record["Message"] == "opaque"
+                    assert record["TopicArn"] in ["arn:aws:sns:us-east-1:123456789012:billing"+s for s in ("",".fifo")]
+                    if record["TopicArn"].endswith(".fifo"):
+                        assert record["MessageGroupId"] == "invoices"
+                        uuid.UUID(record["MessageDeduplicationId"])
+                    else:
+                        assert "MessageGroupId" not in record and "MessageDeduplicationId" not in record
+                    mime = "text/xml"
+                    body = b'<PublishResponse xmlns="http://sns.amazonaws.com/doc/2010-03-31/"><PublishResult><MessageId>ok</MessageId></PublishResult></PublishResponse>'
                 else:
                     assert self.headers["X-Amz-Target"].endswith(".PutRecord")
                     record = json.loads(data)
@@ -29,7 +72,7 @@ services:
                     assert base64.b64decode(record["Data"]) == b"opaque"
                     body = b'{"SequenceNumber":"1","ShardId":"shardId-000000000000"}'
                 self.send_response(200)
-                self.send_header("Content-Type","application/x-amz-json-1.1")
+                self.send_header("Content-Type",mime)
                 self.send_header("Content-Length",str(len(body)))
                 self.end_headers()
                 self.wfile.write(body)

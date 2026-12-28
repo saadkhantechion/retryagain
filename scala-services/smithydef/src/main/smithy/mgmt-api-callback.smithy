@@ -9,7 +9,7 @@ use retryagain.smithy.api.receiver#StorageFailure
 @httpBearerAuth
 service CallbackApi {
     version: "1.0"
-    operations: [CreateCallback, ListCallbacks, GetCallback, UpdateCallback, DeleteCallback]
+    operations: [CreateCallback, ListCallbacks, GetCallback, UpdateCallback, DeleteCallback, ListCallbackCredentials, TestCallbackConnection]
 }
 
 structure HttpDestination {
@@ -26,17 +26,43 @@ structure KinesisDestination {
     roleRef: String
 }
 
+/// Configure either a deployment-managed alias or a comma-separated bootstrap list.
 structure KafkaDestination {
     @required
-    clusterRef: String
-    @required
     topic: String
+    clusterRef: String
+    bootstrapServers: String
+    securityProtocol: String
+    authRef: String
 }
 
+structure SqsDestination {
+    @required
+    queueUrl: String
+    @required
+    region: String
+    roleRef: String
+    messageGroupId: String
+}
+
+structure SnsDestination {
+    @required
+    topicArn: String
+    @required
+    region: String
+    roleRef: String
+    messageGroupId: String
+}
+
+structure NoopDestination {}
+
 union CallbackEndpoint {
+    noop: NoopDestination
     http: HttpDestination
     kinesis: KinesisDestination
     kafka: KafkaDestination
+    sqs: SqsDestination
+    sns: SnsDestination
 }
 
 structure CallbackDefinition {
@@ -129,3 +155,41 @@ structure CallbackNotFound {}
 @error("client")
 @httpError(409)
 structure CallbackConflict {}
+
+structure CallbackCredential {
+    @required
+    alias: String
+    @required
+    transport: String
+    @required
+    mechanism: String
+}
+
+list CallbackCredentials {
+    member: CallbackCredential
+}
+
+@readonly
+@http(method: "GET", uri: "/management/callback-credentials", code: 200)
+operation ListCallbackCredentials {
+    output := {
+        @required
+        credentials: CallbackCredentials
+    }
+}
+
+@http(method: "POST", uri: "/management/callbacks/{id}/test", code: 200)
+operation TestCallbackConnection {
+    input := {
+        @required
+        @httpLabel
+        id: UUID
+    }
+    output := {
+        @required
+        connected: Boolean
+        @required
+        detail: String
+    }
+    errors: [CallbackNotFound, StorageFailure]
+}

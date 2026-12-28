@@ -49,8 +49,6 @@ structure TransactionEnvelope {
 /// Internal Kafka reference. Business data stays in PostgreSQL.
 structure ExecutionRequest {
     @required
-    tenantId: UUID
-    @required
     executionUUID: UUID
     @required
     transactionUUID: UUID

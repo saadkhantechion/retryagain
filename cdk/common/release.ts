@@ -57,7 +57,7 @@ export function release(c: Runtime, target: string, action: string) {
   const json = (...args: string[]) =>
     JSON.parse(aws(...args, "--output", "json"));
   if (action === "migrate") {
-    if (!c.migration) throw Error("Migration belongs to platform or OnPrem");
+    if (!c.migration) throw Error("Migration settings required");
     const stack = json(
       "cloudformation",
       "describe-stacks",
@@ -150,7 +150,14 @@ export function release(c: Runtime, target: string, action: string) {
         if (tag !== readFileSync("../VERSION", "utf8").trim())
           throw Error("Image tag must match the packaged release");
         stage = resolve(dir, "stage-" + name);
-        cpSync(resolve("../images", name), stage, { recursive: true });
+        cpSync(
+          resolve(
+            "../images",
+            name.replace(/[A-Z]/g, (x) => "-" + x.toLowerCase()),
+          ),
+          stage,
+          { recursive: true },
+        );
         const layer = readFileSync(stage + "/Dockerfile", "utf8").match(
           /^COPY (\d+\/opt) /m,
         )?.[1];

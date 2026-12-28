@@ -150,3 +150,61 @@ Feature: The callback service feature
     Then I should get ManagementService Response body.jsonpath "$.callbacks[1].callback.name" = "OrderEventsCallback"
     Then I should get ManagementService Response body.jsonpath "$.callbacks[1].callback.endpoint.kinesis.streamName" = "order-events"
     Then I should get ManagementService Response body.jsonpath "$.callbacks[1].callback.endpoint.kinesis.region" = "us-east-1"
+
+  Scenario: Register a no-op callback without a destination
+    Given callback payload as
+      """
+      {"name":"Discard","endpoint":{"noop":{}}}
+      """
+    Given ManagementService Http Request Method Post
+    Given ManagementService Http Request Url "/management/callbacks"
+    Given ManagementService Http Request Header Content-Type = "application/json; version=1.0"
+    When I invoke ManagementService Http Request
+    Then I should get ManagementService Http Response StatusCode = 201
+    Then Callback table column "callback_type" = "noop"
+
+  Scenario Outline: Register a <kind> callback using <field>
+    Given callback payload as
+      """
+      {"name":"Billing","endpoint":{"<kind>":{"<field>":"<value>",<extra>}}}
+      """
+    Given ManagementService Http Request Method Post
+    Given ManagementService Http Request Url "/management/callbacks"
+    Given ManagementService Http Request Header Content-Type = "application/json; version=1.0"
+    Given ManagementService Http Request Header Accept = "application/json"
+    When I invoke ManagementService Http Request
+    Then I should get ManagementService Http Response StatusCode = 201
+    Then Callback table has one record
+    Then Callback table column "callback_type" = "<kind>"
+    Then Callback table column "endpoint.<kind>.<field>" = "<value>"
+
+    Examples:
+      | kind  | field | value | extra |
+      | kafka | bootstrapServers | broker.example.com:9093, broker2.example.com:9093 | "securityProtocol":"SSL","topic":"billing" |
+      | kafka | clusterRef | local | "topic":"billing" |
+      | sqs | queueUrl | https://sqs.us-east-1.amazonaws.com/123456789012/billing | "region":"us-east-1" |
+      | sns | topicArn | arn:aws:sns:us-east-1:123456789012:billing.fifo | "region":"us-east-1","messageGroupId":"billing" |
+
+  Scenario Outline: Reject an invalid callback destination for <reason>
+    Given callback payload as
+      """
+      {"name":"Billing","endpoint":<endpoint>}
+      """
+    Given ManagementService Http Request Method Post
+    Given ManagementService Http Request Url "/management/callbacks"
+    Given ManagementService Http Request Header Content-Type = "application/json; version=1.0"
+    Given ManagementService Http Request Header Accept = "application/json"
+    When I invoke ManagementService Http Request
+    Then I should get ManagementService Http Response StatusCode = 400
+    Then Callback table has 0 records
+
+    Examples:
+      | reason | endpoint |
+      | missing brokers | {"kafka":{"topic":"billing"}} |
+      | ambiguous cluster | {"kafka":{"topic":"billing","clusterRef":"local","bootstrapServers":"host:9092"}} |
+      | invalid port | {"kafka":{"topic":"billing","bootstrapServers":"a:9092,b:65536"}} |
+      | credentials | {"kafka":{"topic":"billing","bootstrapServers":"user:secret@host:9092"}} |
+      | unsupported protocol | {"kafka":{"topic":"billing","bootstrapServers":"host:9092","securityProtocol":"other"}} |
+      | invalid queue | {"sqs":{"region":"us-east-1","queueUrl":"https://example.org/123456789012/billing"}} |
+      | different region | {"sns":{"region":"us-east-1","topicArn":"arn:aws:sns:us-west-2:123456789012:billing"}} |
+      | standard topic with FIFO group | {"sns":{"region":"us-east-1","topicArn":"arn:aws:sns:us-east-1:123456789012:billing","messageGroupId":"g"}} |

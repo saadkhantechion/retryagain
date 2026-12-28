@@ -12,7 +12,6 @@ class ExecutionSteps extends ScalaDsl with EN:
   Then("its JSON round trip preserves both versions and contains no business payload") {
     assert(ExecutionJson.decode(current.encodedExecution) == Right(current.executionRequest))
     val expected = Set(
-      "tenantId",
       "executionUUID",
       "transactionUUID",
       "transactionServiceName",

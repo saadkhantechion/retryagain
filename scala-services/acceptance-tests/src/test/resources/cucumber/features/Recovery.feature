@@ -42,6 +42,7 @@ Feature: Business acknowledgment and recovery
     Then I should get ReceiverService Response body = "RESOLVED"
     Then retry_management table column "revision" = "4"
     Then retry_attempts table has 0 records
+    Then retry_management table column "attempts" = "0"
 
   Scenario: The callback reports success through the receiver before returning HTTP 200
     When 1 executor receives the reference with "success during delivery"
@@ -51,7 +52,7 @@ Feature: Business acknowledgment and recovery
     Then Transaction table column "status" = "SUCCESS"
     Then retry_management table column "state" = "RESOLVED"
     Then retry_management table column "due" = "null"
-    Then retry_management table column "attempts" = "0"
+    Then retry_management table column "attempts" = "1"
     Then retry_management table column "lease_owner" = "null"
     Then retry_attempts table column "outcome" = "DELIVERED"
     Then retry_attempts table column "http_status" = "200"

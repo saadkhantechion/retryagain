@@ -15,17 +15,18 @@ object SchedulerMain extends IOApp.Simple:
     val interval = config.getDuration("poll-interval").toMillis.millis
     require(limit > 0 && interval.toMillis > 0)
     DatabasePool.resource(config.getConfig("database")).use { pool =>
-      val workers = new TenantScheduler(retryagain.common.WorkerTenants.configured(pool))
+      val workers = new SchedulerRegistryDefault:
+        override lazy val dataSource = pool
       val cleanup =
         if retentionDays == 0 then IO.never[Unit]
         else
           val sweep = IO.realTimeInstant
-            .flatMap(now => workers.redact(now.minusSeconds(retentionDays.toLong * 86400), limit))
+            .flatMap(now => workers.retention.redactResolved(now.minusSeconds(retentionDays.toLong * 86400), limit))
             .void
             .handleErrorWith(error => IO.println(s"Retention failed: ${error.getClass.getSimpleName}"))
           (sweep *> IO.sleep(1.minute)).foreverM
       val tick = IO.realTimeInstant
-        .flatMap(workers.poll(_, limit))
+        .flatMap(workers.scheduler.poll(_, limit))
         .void
         .handleErrorWith(error => IO.println(s"Scheduler poll failed: ${error.getClass.getSimpleName}"))
       retryagain.messaging.KafkaExecutionPublisherDefault
@@ -36,8 +37,9 @@ object SchedulerMain extends IOApp.Simple:
         )
         .use { publisher =>
           val send = workers
-            .publish(publisher)
-            .flatMap(sent => if sent > 0 then IO.unit else IO.sleep(interval))
+            .relay(publisher)
+            .publishNext
+            .flatMap(sent => if sent then IO.unit else IO.sleep(interval))
             .handleErrorWith(error =>
               IO.println(s"Publication failed: ${error.getClass.getSimpleName}") *> IO.sleep(interval)
             )

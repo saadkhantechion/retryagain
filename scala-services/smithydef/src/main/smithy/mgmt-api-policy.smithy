@@ -28,7 +28,32 @@ structure BackoffInterval {
     maxDelaySeconds: Integer
 }
 
+list DelayList { member: Integer }
+structure SequenceInterval {
+    @required
+    delaysSeconds: DelayList
+}
+structure ManualInterval {}
+
+list Weekdays { member: Integer }
+list HolidayDates { member: String }
+
+structure BusinessCalendar {
+    @required
+    timeZone: String
+    /// ISO weekday numbers, Monday = 1 through Sunday = 7.
+    @required
+    weekdays: Weekdays
+    @required
+    opensAt: String
+    @required
+    closesAt: String
+    holidays: HolidayDates
+}
+
 union RetryInterval {
+    sequence: SequenceInterval
+    manual: ManualInterval
     fixed: FixedInterval
     backoff: BackoffInterval
 }
@@ -47,6 +72,7 @@ structure PolicyDefinition {
     /// Optional lifetime measured from registration, in seconds.
     @range(min: 1)
     retryExpirySeconds: Integer
+    businessCalendar: BusinessCalendar
 }
 
 structure PolicyResult {

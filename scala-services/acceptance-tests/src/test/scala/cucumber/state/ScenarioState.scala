@@ -19,12 +19,12 @@ final class ScenarioState private ():
   var nextDue: Option[Instant]   = None
   var claimed: Option[Int]       = None
   var closedRetries: Option[Int] = None
-  val platform                   = new HttpExchange
   val management                 = new HttpExchange
   val receiver                   = new HttpExchange
 
-  var cognito = false
-  var tenantDomain = "retryagain.test"
+  var alertCalls: List[java.util.UUID] = Nil
+  var credentialCheck: Option[Boolean] = None
+  var cognito                          = false
   management.request.headers =
     Map("Host" -> "default.retryagain.test", "Authorization" -> retryagain.common.TestAccess.header("operator"))
   receiver.request.headers =
@@ -34,7 +34,6 @@ final class ScenarioState private ():
   lazy val transactionTimestamp = Instant.now().toString
 
   lazy val executionRequest = ExecutionRequest(
-    tenantId = currentTenant.tenantId,
     executionUUID = UUID.randomUUID(),
     transactionUUID = UUID.randomUUID(),
     transactionServiceName = ScopeName("BillingService"),
@@ -45,17 +44,16 @@ final class ScenarioState private ():
   )
   lazy val encodedExecution = ExecutionJson.encode(executionRequest)
 
-  var deliveries: List[ExecutionRequest]          = Nil
-  var publicationFailed                           = false
-  var acknowledgements                            = 0
-  var callbacks: List[retryagain.common.Delivery] = Nil
-  var redacted: Option[Int]                       = None
-  var concurrentStatuses: List[Int]               = Nil
-
-  var currentTenant                                 = retryagain.domain.TenantContext.Default
-  var platformScenario                              = false
-  var resolvedTenant: Option[UUID]                  = None
-  var tenantDenied                                  = false
-  var connectionReset                               = false
-  var observedSchema: Option[String]                = None
-  var tenantResponses: List[(String, HttpExchange)] = Nil
+  var deliveries: List[ExecutionRequest]                 = Nil
+  var publicationFailed                                  = false
+  var acknowledgements                                   = 0
+  var callbacks: List[retryagain.common.Delivery]        = Nil
+  var redacted: Option[Int]                              = None
+  var receiverResults: List[(Int, String)]               = Nil
+  var concurrentStatuses: List[Int]                      = Nil
+  var ingressEvents: List[String]                        = Nil
+  var ingressFailure: Option[String]                     = None
+  var ingressCalls: Int                                  = 0
+  var ingressBridge: Option[String]                      = None
+  var publishedIngress: Option[(String, String, String)] = None
+  var bulkId: UUID                                       = UUID.randomUUID()

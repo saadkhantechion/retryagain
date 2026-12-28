@@ -12,7 +12,7 @@ string ResponseText
 @httpBearerAuth
 service ReceiverService {
     version: "1.0"
-    operations: [Health, SubmitTransaction]
+    operations: [Health, SubmitTransaction, PublishTransaction]
 }
 
 @readonly
@@ -92,4 +92,28 @@ structure UnknownPolicy {
 structure StorageFailure {
     @httpPayload
     body: ResponseText = "ERROR"
+}
+
+/// Authenticated console bridge. Acceptance means Kafka acknowledged the record.
+@http(method: "POST", uri: "/transactions/kafka", code: 202)
+operation PublishTransaction {
+    input := {
+        @required @httpPayload transaction: TransactionEnvelope
+    }
+    output := {
+        @required @httpPayload state: ResponseText
+    }
+    errors: [ServiceForbidden, InvalidMessage, TooLarge, IngressNotConfigured, BrokerUnavailable]
+}
+
+@error("client")
+@httpError(422)
+structure IngressNotConfigured {
+    @httpPayload body: ResponseText = "INGRESS_NOT_CONFIGURED"
+}
+
+@error("server")
+@httpError(503)
+structure BrokerUnavailable {
+    @httpPayload body: ResponseText = "BROKER_UNAVAILABLE"
 }

@@ -1,4 +1,4 @@
-Feature: Archive resolved retry history in the current tenant
+Feature: Archive resolved retry history in the database
 
   Background:
     Given ManagementService Http Request Header Content-Type = "application/json; version=1.0"
@@ -53,7 +53,7 @@ Feature: Archive resolved retry history in the current tenant
     Then the two operators receive status codes 202 and 409
     Then archive_runs table has one record
 
-  Scenario: A sender cannot archive a tenant
+  Scenario: A sender cannot archive records
     Given the API caller uses "sender" credentials
     Given ManagementService Http Request Method Post
     Given ManagementService Http Request Url "/management/archives/runs"
@@ -113,7 +113,7 @@ Feature: Archive resolved retry history in the current tenant
       """
       INSERT INTO archive_schedule(age_days,every_hours,actor,next_run) VALUES(30,24,'operator',now()-interval '2 days');
       """
-    When two archive workers process the same tenant
+    When two archive workers process the same job
     Then archive_runs table has one record
     Then archive_runs table column "status" = "COMPLETED"
     Then archive_runs table column "origin" = "SCHEDULED"
@@ -199,15 +199,6 @@ Feature: Archive resolved retry history in the current tenant
     Then I should get ManagementService Response body.jsonpath "$.history[0].outcome" = "DELIVERED"
     Then the recovery response excludes customer data
 
-  @isolation
-  Scenario: A queued job cannot move history in another tenant
-    Given the current tenant is "globex"
-    Given an archive is queued with a cutoff of 30 days ago
-    When the shared archive worker polls active tenants
-    Then tenant "globex" has archive_runs column "archived" equal to "0"
-    Then tenant "default" has 1 records in retry_attempts
-    Then tenant "default" has 0 records in archive_entries
-
   Scenario: View the saved schedule and the last outcome without exposing the payload
     Given the follow sql statements
       """
@@ -280,14 +271,3 @@ Feature: Archive resolved retry history in the current tenant
     Then Transaction table column "original" = "null"
     Then archive_entries table has one record
     Then archived_attempts table column "http_status" = "200"
-
-  @isolation
-  Scenario: Archive status only shows the requesting tenant
-    Given an archive is queued with a cutoff of 30 days ago
-    Given the current tenant is "acme"
-    Given ManagementService Http Request Method Get
-    Given ManagementService Http Request Url "/management/archives"
-    When I invoke ManagementService Http Request
-    Then I should get ManagementService Http Response StatusCode = 200
-    Then I should get ManagementService Response body.jsonpath "$.runs.length()" = "0"
-    Then tenant "default" has 1 records in archive_runs

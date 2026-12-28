@@ -7,20 +7,19 @@ cd "$(dirname "$0")"
 if [[ "$1" == test ]]; then
   exec docker run --rm -v "$PWD:/app" -w /app node:22-alpine sh -ec 'npm ci --ignore-scripts --no-audit --no-fund && npm test'
 fi
-[[ $1 =~ ^(saas-platform|saas-tenant|onprem)-(prerequisite|runtime)-(synth|deploy|publish|migrate)$ ]] || exit 2
+[[ $1 =~ ^(onprem)-(prerequisite|runtime)-(synth|deploy|publish|migrate)$ ]] || exit 2
 owner=${BASH_REMATCH[1]}
 layer=${BASH_REMATCH[2]}
 action=${BASH_REMATCH[3]}
-component=${owner#saas-}
+component=onprem
 stage=${ENV:-dev}
 [[ "$stage" == dev || "$stage" == prod ]] || { echo 'ENV must be dev or prod' >&2; exit 2; }
-profile=${profile:-"$PWD/${owner/-//}/$layer/config/$stage.json"}
+profile=${profile:-"$PWD/$layer/config/$stage.json"}
 [[ -f "$profile" ]] || { echo "Missing configuration: $profile" >&2; exit 2; }
 assembly="cdk.out-$owner-$layer"
 mount=()
 if [[ "$layer" == runtime ]]; then
-  ui=tenant-console
-  if [[ $component == platform ]]; then ui=platform-console; fi
+  ui=retry-console
   if node -e 'if (!JSON.parse(require("fs").readFileSync(process.argv[1])).console.enabled) process.exit(1)' "$profile"; then
     if [[ ! -f ../VERSION ]]; then make -C .. "$ui-build"; fi
     [[ -f "../$ui/dist/index.html" ]] || { echo "Missing console assets" >&2; exit 1; }

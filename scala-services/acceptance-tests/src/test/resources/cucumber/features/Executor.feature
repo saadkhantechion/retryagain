@@ -64,6 +64,9 @@ Feature: Executing retry references
     Examples:
       | transport | endpoint                                                    |
       | kafka     | {"kafka":{"clusterRef":"customer","topic":"invoices"}}      |
+      | kafka | {"kafka":{"bootstrapServers":"broker:9092","topic":"invoices"}} |
+      | sqs | {"sqs":{"region":"us-east-1","queueUrl":"https://sqs.us-east-1.amazonaws.com/123456789012/billing"}} |
+      | sns | {"sns":{"region":"us-east-1","topicArn":"arn:aws:sns:us-east-1:123456789012:billing"}} |
       | kinesis   | {"kinesis":{"region":"us-east-1","streamName":"invoices"}}  |
 
   Scenario Outline: Reject a reference with <reason>
@@ -78,6 +81,7 @@ Feature: Executing retry references
 
     Examples:
       | reason           | setup                                                                                       | state     |
+      | quarantined      | UPDATE retry_management SET state='QUARANTINED',revision=4;                                  | QUARANTINED |
       | stale revision   | UPDATE retry_management SET revision=4;                                                      | QUEUED    |
       | different policy | UPDATE policies SET policy_uuid=gen_random_uuid();                                           | QUEUED    |
       | wrong version    | UPDATE retry_management SET policy_version=2;                                                | QUEUED    |
@@ -130,3 +134,53 @@ Feature: Executing retry references
     Then retry_management table column "attempts" = "0"
     Then retry_management table column "state" = "QUEUED"
     Then retry_outbox table has 2 records
+
+  Scenario: Discard a no-op message and keep retrying without resolving the transaction
+    Given the follow sql statements
+      """
+      UPDATE retry_management SET callback_snapshot='{"noop":{}}';
+      """
+    When 1 executor receives the reference with "noop"
+    Then the callback was invoked 1 time
+    Then retry_attempts table column "callback_type" = "noop"
+    Then retry_attempts table column "outcome" = "DELIVERED"
+    Then retry_management table column "attempts" = "1"
+    Then retry_management table column "state" = "PENDING"
+    Then Transaction table column "status" = "FAILED"
+
+  Scenario: Select the second registered custom delay even if the live policy differs
+    Given the follow sql statements
+      """
+      UPDATE retry_management SET interval_snapshot='{"sequence":{"delaysSeconds":[10,75,30]}}';
+      """
+    When 1 executor receives the reference with "HTTP 503"
+    Then the next retry is due 75 seconds after completion
+
+  Scenario Outline: Finish one operator-authorized attempt for <interval>
+    Given the follow sql statements
+      """
+      UPDATE retry_management SET interval_snapshot='<interval>',retry_limit=<limit>;
+      """
+    When 1 executor receives the reference with "HTTP 503"
+    Then the callback was invoked 1 time
+    Then retry_management table column "state" = "<state>"
+    Then retry_management table column "attempts" = "1"
+    Then retry_management table column "due" = "null"
+
+    Examples:
+      | interval                           | limit | state     |
+      | {"manual":{}}                      | 3     | MANUAL    |
+      | {"manual":{}}                      | 1     | EXHAUSTED |
+      | {"sequence":{"delaysSeconds":[5]}} | 1     | EXHAUSTED |
+
+  Scenario: A reference arriving after the business window closes is deferred without an attempt
+    Given the follow sql statements
+      """
+      UPDATE retry_management SET calendar_snapshot=jsonb_build_object('timeZone','UTC','weekdays',jsonb_build_array(1,2,3,4,5,6,7),
+        'opensAt','09:00','closesAt','17:00','holidays',jsonb_build_array(to_char(now() at time zone 'UTC','YYYY-MM-DD')));
+      """
+    When 1 executor receives the reference with "HTTP 200"
+    Then the callback was invoked 0 times
+    Then retry_attempts table has 0 records
+    Then retry_management table column "state" = "PENDING"
+    Then retry_management table column "revision" = "4"

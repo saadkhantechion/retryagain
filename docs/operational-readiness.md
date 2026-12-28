@@ -2,7 +2,7 @@
 
 ## Check the system
 
-Poll GET /management/metrics with a retryagain.manage bearer token. The route returns one PostgreSQL snapshot across all services. It contains counts and durations only. Use the management API directly on loopback for development and HTTPS for remote access. The local SaaS stack has no workers. Use `make readiness-demo` for an isolated run with Kafka and delivery.
+Poll GET /management/metrics with a retryagain.manage bearer token. The route returns one PostgreSQL snapshot across all services. It contains counts and durations only. Use the management API directly on loopback for development and HTTPS for remote access. The local Docker stack runs workers and supports [rule-based notifications](ALERTS.md). Use `make readiness-demo` for an isolated run with Kafka and delivery.
 
 With OPERATOR_TOKEN set in the environment, run the following from the project root.
 

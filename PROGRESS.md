@@ -1,8 +1,8 @@
 # RetryAgain milestones
 
-**Current milestone — MS21 · Live AWS OnPrem deployment · High priority**
+**Current milestone — MS21.4 · AWS runtime · deployed and smoke tested**
 
-**Next action —** Resolve the AWS free-plan RDS limit before retrying [MS21.3](cdk/onprem/MS21.md). Preserve the independent database requirement. Only the CDK toolkit remains deployed.
+**Next action —** The AWS pilot is live and billable. Complete first sign-in, MFA and an authenticated end-to-end retry rehearsal.
 
 [Feature tracker](docs/FEATURE_TRACKER.md) · [Local setup](README.md) · [Design notes](.tmp/brainstorming.md) · [Shared design discussion](https://chatgpt.com/share/6b2e1a18-0d40-83ea-82a1-194566ac215e)
 
@@ -10,7 +10,7 @@
 
 Applications register failed transactions. RetryAgain schedules callbacks under the policy for the originating service and transaction group. Only the application can report business success. Once it does, no later failure, queued message or operator replay may reopen that transaction. A callback already in flight can still finish, so handlers must support idempotency.
 
-We will use Scala 3, Cats Effect, FS2, Smithy4s, http4s, ScalikeJDBC, PostgreSQL and **Kafka**. The system runs locally with Docker Compose and in the customer's AWS account with CDK. Customers own their data and infrastructure. No vendor SaaS is required.
+We will use Scala 3, Cats Effect, FS2, Smithy4s, http4s, ScalikeJDBC, PostgreSQL and **Kafka**. The system runs locally with Docker Compose and in the customer's AWS account with CDK. Customers own their data and infrastructure.
 
 ## Implementation layout
 
@@ -21,7 +21,7 @@ Use [brainstorming.md](.tmp/brainstorming.md) as the design reference. The final
 | MS01–02 | `smithydef`, `contracts`, `domain`, `receiver`, `persistence`, `migrator` and `acceptance-tests` implement and verify ingestion. |
 | MS03–04, MS09–11 | Implement policy administration in `management` using the shared contracts and persistence layer. |
 | MS05–08 | Implement the `scheduler`, `messaging` and `executor` ports. Schedule from metadata, send versioned references through Kafka and load payloads in the executor. |
-| MS13–15 | Separate prerequisite and runtime apps for SaaS platform, SaaS tenant and OnPrem in `cdk/`. Package the existing migrator as a separate customer upgrade task. |
+| MS13–15 | Package the standalone migrator and the prerequisite and runtime CDK apps. |
 
 See the [module guide](README.md#scala-modules) for the current implementation boundaries.
 
@@ -30,10 +30,10 @@ See the [module guide](README.md#scala-modules) for the current implementation b
 | ID | Status | Deliverable | Acceptance criteria |
 | --- | --- | --- | --- |
 | MS01 | Complete | Local receiver baseline · RA-001–003 | A fresh Compose stack migrates and becomes healthy. Both existing Cucumber scenarios pass twice against the same database. |
-| MS02 | Paused | Transaction contract · RA-001–003 | Test exact duplicates, changed payloads, unknown success, malformed input, concurrent failure and success, and the same UUID across service and group boundaries. Resolved state survives restart. |
+| MS02 | Complete · verified in MS28 | Transaction contract · RA-001–003 | Test exact duplicates, changed payloads, unknown success, malformed input, concurrent failure and success, and the same UUID across service and group boundaries. Resolved state survives restart. |
 | MS02A | Complete | Cats Effect migration · RA-003, RA-011, RA-012 | All 17 original scenarios pass. Verify generated client and routes through a registry override and build both local images via sbt-native-packager. |
-| MS03 | In progress | Callback configuration · RA-004 | Create and retrieve HTTP, Kinesis and Kafka callbacks independently of policies. Reject invalid destination configurations. |
-| MS04 | In progress | Versioned retry policies · RA-004 | Bind a service/group to an existing callback by ID. Reject missing references. Verify retry counts, fixed and backoff delays and expiry with a controlled clock. Test how edits affect pending work under the agreed versioning rule. |
+| MS03 | Locally verified · MS26 | Callback configuration · RA-004 | Create and retrieve HTTP, Kinesis and Kafka callbacks independently of policies. Reject invalid destination configurations. |
+| MS04 | Locally verified · MS05, MS17 | Versioned retry policies · RA-004 | Bind a service/group to an existing callback by ID. Reject missing references. Verify retry counts, fixed and backoff delays and expiry with a controlled clock. Test how edits affect pending work under the agreed versioning rule. |
 | MS05 | Complete | Due work and scheduling · RA-005 | Two workers claim each eligible attempt once. Expired leases recover after a crash. Future, paused and resolved work stays idle. |
 | MS05.1 | Complete | Retry states and deadlines | Distinguish expiry and exhaustion, preserve terminal success, reject non-positive TTL. |
 | MS05.2 | Complete | Retry storage and registration | Persist policy identity, limits, deadlines, lease fields and timestamps. Verify scoped, bounded closure, revision and late success. |
@@ -54,7 +54,7 @@ See the [module guide](README.md#scala-modules) for the current implementation b
 | --- | --- | --- | --- |
 | MS09 | Complete | Access controls and data protection · RA-008 | Authenticate senders and operators, enforce service boundaries, protect callback credentials, redact payloads in logs and test retention rules. |
 | MS10 | Complete | Recovery operations · RA-009 | Search by scoped transaction or correlation ID, inspect attempts, pause and resume a group and manually replay eligible failures. Record actor and reason. Reject replay after success. |
-| MS11 | Complete | Management console · RA-009 | From the dashboard, inspect backlog and exhausted work, trace one transaction, configure all three callback types, select callbacks in retry policies and perform authorized recovery actions. Verify denied actions. |
+| MS11 | Complete | Management console · RA-009 | From the dashboard, inspect backlog and exhausted work, trace one transaction, configure all four callback types, select callbacks in retry policies and perform authorized recovery actions. Verify denied actions. |
 
 ## Customer-managed release
 
@@ -62,37 +62,55 @@ See the [module guide](README.md#scala-modules) for the current implementation b
 | --- | --- | --- | --- |
 | MS12 | Complete | [Operational readiness](docs/operational-readiness.md) · RA-010 | Demonstrate lag, callback failures and exhaustion in metrics and alerts. Run a repeatable load and restart exercise and publish measured results and recovery instructions. |
 | MS12A | Local verified, external validation pending | [API client management](docs/authentication.md) · RA-013 | Provision and rotate clients, audit access, verify issuer key rotation, denial across services and successful renewal across policies. Support customer-owned identity providers. |
-| MS12B | Complete | [Platform schema and tenant registry](docs/multi-tenancy.md) · RA-014 | Register and manage tenants with unique subdomains, stable schema names, separate platform permissions and active lookup. |
-| MS12C | Complete | [Tenant database access and migrations](docs/multi-tenancy.md#ms12c-provisioning) · RA-014 | Provision and migrate tenant schemas, verify rollback and connection isolation. |
-| MS12D | Complete | Tenant-aware authentication · RA-014 | Verify tenant claims, hostnames, service grants and suspension. |
-| MS12E | Complete | [Tenant scheduler and delivery](docs/multi-tenancy.md#ms12e-scheduling-and-delivery) · RA-014 | Verify independent scheduler ownership, policy assignments, leases, failover and tenant-aware Kafka execution. |
-| MS12F | Implemented · UI review pending | [Platform onboarding console](docs/CONSOLE.md#platform-dashboard) · RA-014 | Manage tenant registration and lifecycle in the console. |
-| MS12F.1 | Complete | [Separate platform applications](docs/CONSOLE.md#independent-deployments) · RA-014 | Deploy the platform API and console independently of tenant operations. |
-| MS12G | Complete | [Isolation and recovery](docs/multi-tenancy.md#ms12g-restart-and-replay) · RA-014 | Verify end-to-end isolation with duplicate business identifiers and worker restarts. |
 | MS13 | Complete · locally verified | [CDK prerequisite stack](cdk/README.md) · RA-007 | Synthesize and validate customer-owned networking, PostgreSQL, Kafka, secrets and runtime permissions. Document existing-resource inputs, costs and data retention on teardown. |
-| MS13.1 | Complete · locally verified | [CDK separation](cdk/README.md) · RA-007 | Validate six independent apps, JSON resource settings, account checks and Parameter Store boundaries across dev and prod. |
+| MS13.1 | Locally verified | CDK configuration · RA-007 | Validate two independent OnPrem apps and JSON profiles. |
 | MS13.3 | Locally verified · AWS pending | [Kafka on EC2](cdk/kafka.md) · RA-007 | Verify private connectivity, authentication, broker replacement, recovery and teardown for AWS development and production. |
 | MS14 | Locally verified · AWS pending | [Runtime deployment](cdk/runtime.md) · RA-007 | Publish immutable images, deploy the consoles and Fargate services, and run Flyway independently. Verify MS08 recovery, health, logs, scaling and rollback in an approved AWS account. |
-| MS14.1 | Synthesized · AWS pending | CDK CloudWatch dashboards · RA-007 | Provision separate dashboards for SaaS platform, SaaS tenant and OnPrem via CDK. Verify CPU, memory, requests, 5xx responses, p95 latency and target health with live traffic. |
+| MS14.1 | Locally verified | Dashboards · RA-007 | Verify the CloudWatch dashboard in the installed environment. |
 | MS15 | Local candidate verified · release review pending | [Distribution and upgrades](distribution/README.md) · RA-007 | Verify fresh install, skipped-release migration, backup and restore. Check redistribution licenses, versioned artifacts and customer instructions for Compose and AWS. |
-| MS16 | Complete · locally verified | [Tenant archive jobs](docs/ACCESS_AND_RETENTION.md#tenant-archive-jobs) · RA-015 | Let tenant administrators run an archive job immediately or schedule recurring runs in tenant-console. Verify tenant isolation, age selection and safe retries. |
+| MS16 | Complete · locally verified | [Archive jobs](docs/ACCESS_AND_RETENTION.md#archive-jobs) · RA-015 | Let administrators run an archive job immediately or schedule recurring runs in retry-console. Verify age selection and safe retries. |
 | MS17 | Locally verified | Configuration history · RA-016 | Preserve retry settings and inspect callback and policy revisions. |
-| MS18 | Locally verified | Tenant roles · RA-017 | Manage viewer, operator and administrator access per tenant. |
-| MS19 | Locally verified · live sign-in pending | Cognito console login · RA-018 | Use separate tenant and platform clients while preserving manual mode. |
-| MS21 | High · Live verification pending | [Live AWS OnPrem deployment](cdk/onprem/MS21.md) · RA-019 | Prove an independent customer installation, retry lifecycle, recovery and teardown. |
-| MS21.1 | Locally verified | [OnPrem ingress](cdk/onprem/MS21.md) · RA-020 | CloudFront with WAF, internal and public ALBs, generated console URL and optional Cognito client. |
-| MS21.2 | Bootstrap live · profiles verified | [OnPrem pilot configuration](cdk/onprem/MS21.md) · RA-021 | Isolated toolkit, private profiles, Cognito MFA and service-bound machine tokens. |
-| MS21.3 | Blocked · rollback verified | [OnPrem prerequisites](cdk/onprem/MS21.md) · RA-022 | Deploy and verify isolated networking, RDS, Kafka and ECR. |
+| MS18 | Locally verified | User roles · RA-017 | Manage viewer, operator and administrator access. |
+| MS19 | Locally verified · live review pending | Cognito · RA-018 | Verify dedicated console login in a live pool. |
+| MS21 | High · Live verification pending | [Live AWS OnPrem deployment](cdk/MS21.md) · RA-019 | Prove an independent customer installation, retry lifecycle, recovery and teardown. |
+| MS21.1 | Locally verified | [OnPrem ingress](cdk/MS21.md) · RA-020 | CloudFront with WAF, internal and public ALBs, generated console URL and optional Cognito client. |
+| MS21.2 | Bootstrap live · profiles verified | [OnPrem pilot configuration](cdk/MS21.md) · RA-021 | Isolated toolkit, private profiles, Cognito MFA and service-bound machine tokens. |
+| MS21.3 | Live · verified | [OnPrem prerequisites](cdk/MS21.md) · RA-022 | Deploy and verify isolated networking, RDS, Kafka and ECR. |
+| MS21.4 | Live · verified | [Application runtime](cdk/MS21.md#ms214--runtime-deployment) · RA-036 | Six Fargate services, migration, Cognito and CloudFront access. |
+| MS22 | Locally verified | [Standalone installation](docs/CONSOLE.md) · RA-023 | Run the full retry loop and inspect no-op history without external infrastructure. |
+| MS23.1 | Locally verified | [Overview filters](docs/CONSOLE.md#bulk-retry) · RA-024 | Time ranges, failure codes and attempt bounds. |
+| MS23.2 | Locally verified | [Bulk preview](docs/RECOVERY_OPERATIONS.md#bulk-retry) · RA-024 | Select rows, a page or all matches and freeze eligible revisions. |
+| MS23.3 | Locally verified | [Bulk confirmation](docs/RECOVERY_OPERATIONS.md#bulk-retry) · RA-024 | Expedite pending work, grant exhausted work one additional attempt and audit the shared reason. |
+| MS23.4 | Continued in MS25.3 | Bulk operation history | Browse operations and inspect their results. |
+| MS23.5 | Batching in MS25.4, expiry in MS31 | Large batches and expiry overrides | Add throttling, configurable batches and explicit expiry handling. |
+| MS24.1 | Locally verified | [Kafka receiver](docs/KAFKA_INGRESS.md) · RA-025 | Consume the existing transaction envelope with FS2 Kafka and shared registration logic. |
+| MS24.2 | Locally verified | [Consumer recovery](docs/KAFKA_INGRESS.md#failure-handling) · RA-025 | Commit after storage or DLQ acknowledgment. Bound unknown SUCCESS retries. |
+| MS24.3 | Locally verified | [Topic mapping](docs/KAFKA_INGRESS.md#topics-configuration-and-access) · RA-025 | Dedicated service topics and sender-authorized publishing. Broker ACLs are deployment configuration. |
+| MS24.4 | Locally verified | [Console and Docker](docs/KAFKA_INGRESS.md#local-walkthrough) · RA-025 | Choose synchronous HTTP or asynchronous Kafka submission. |
+| MS25.1 | Locally verified · RA-026 | Asynchronous bulk requests | Operation contract, item snapshots and transactional outbox. |
+| MS25.2 | Locally verified · RA-026 | Bulk retry consumer | Resume work and process batches idempotently. |
+| MS25.3 | Locally verified · RA-026 | Operation history | Progress and results for MS23.4. |
+| MS25.4 | Locally verified · RA-026 | Batch controls | Throttling, pause, resume and cancellation. Track expiry overrides in MS31. |
+| MS25.5 | Locally verified · RA-026 | DLQ operations | Inspect rejected messages and control reprocessing. |
+| MS26 | Locally verified · RA-027 | Callback destinations | Direct Kafka brokers, existing aliases and standard and FIFO SQS and SNS. |
+| MS27 | Locally verified · High · RA-028 | [Callback authentication and connectivity](docs/CALLBACK_AUTH.md) | Manage reference assignments, HTTP authentication, Kafka SASL and certificates, AWS roles and endpoint overrides, and read-only probes. |
+| MS28 | Locally verified · High · RA-029 | [Transaction reliability and concurrency](README.md#receiver-replay-and-concurrency) | Verified restart, concurrent registration and success, and identical UUIDs across service and group boundaries. |
+| MS29 | Locally verified · RA-030 | [Advanced retry policies](docs/CALLBACKS_AND_POLICIES.md#advanced-retry-policies) | Custom retry sequences, business calendars and manual-only policies. |
+| MS30 | Locally verified · RA-031 | [Alerting and notifications](docs/ALERTS.md) | Route operational alerts and escalate unresolved failures. |
+| MS31 | Locally verified · RA-032 | Quarantine and manual intervention | Quarantine, controlled release and audited expiry overrides from MS25.4. |
+| MS32 | Locally verified · RA-033 | Analytics and recovery reports | Report outcomes, time to recovery and retry trends. |
+| MS33 | Locally verified · RA-034 | [Performance and scalability](docs/PERFORMANCE.md) | Load-test ingestion, scheduling and bulk work before tuning batch defaults. |
+| MS34 | Internal candidate verified · RA-035 | Enterprise installation and release packaging | Review distribution, upgrades, rollback and installation readiness with MS15. |
 
 ## Later candidates
 
-Custom retry sequences, business calendars, manual-only policies, quarantine workflows, escalation rules and recovery reports. Prioritize these after the operator MVP.
+See MS29–MS32 for the previously proposed policy, escalation, quarantine and reporting capabilities.
 
 ## Decisions and open questions
 
 - **Decided** — Kafka carries execution requests. PostgreSQL holds transaction state and retry eligibility. Consumers must handle redelivery. A stable business identifier protects against duplicate effects if a worker crashes during a callback.
-- **During MS03** — Agree on callback schema, destination restrictions and authentication. Use Smithy4s for JSON and HTTP contracts. The receiver uses Smithy4s http4s routes and ScalikeJDBC transactions.
-- **Before MS04–05** — Decide whether pending transactions retain their original policy version and whether to use shared polling or per-policy Cats Effect fibers. Compare timing accuracy and database load.
+- **Decided** — Use Smithy unions and PostgreSQL JSONB for callback settings. MS27 adds deployment-managed credential references.
+- **Decided** — Pending work retains its registered policy and callback snapshots. Schedulers use shared polling and atomic claims.
 - **Decided** — Use ECS Fargate for services and the migration task. Create the VPC, PostgreSQL and Kafka infrastructure by default and support independent imports. See the [EC2 Kafka decision](cdk/README.md#kafka-hosting).
 
 ## Milestone history
@@ -251,7 +269,7 @@ The sequential JUnit suite passed 175 cases, including nine dashboard API exampl
 
 ### MS11 · Local sender tokens
 
-The local SaaS console generates short-lived submit-only tokens for the service in the request. A disposable browser check submitted BillingService with HTTP 202. The issuer rejected anonymous and sender credentials, and returned 404 in external mode. TypeScript and production bundling passed.
+The local Docker console generates short-lived submit-only tokens for the service in the request. A disposable browser check submitted BillingService with HTTP 202. The issuer rejected anonymous and sender credentials, and returned 404 in external mode. TypeScript and production bundling passed.
 
 ### MS12 · Operational readiness
 
@@ -265,55 +283,17 @@ All 182 JUnit Cucumber scenarios passed. Smithy, common, management, receiver an
 
 ### MS12A · Generate a token from a registered application
 
-Local demo administrators can open Submit failure from a client row with a short-lived sender token. The issuer uses the registered service and records GENERATE_TOKEN. The console build passed. A disposable browser check verified the client ID, matching policy selection with another service present, HTTP 202 submission, audit visibility and disabled-client denial in both the table and the issuer.
-
-### MS12B · Platform registry
-
-The platform schema has its own Flyway V001 history. The tenant API requires retryagain.platform and keeps tenant identity independent of mutable names. The sequential JUnit suite passed 217 cases, including 35 Tenant.feature cases. Tests cover simultaneous registration, lifecycle rules, active lookup, stable schema names and access boundaries. Packaged management passed platform registration, listing and operator denial. A repeat migration preserved the registration. Formatting checks passed. Business traffic remains on the public schema pending MS12C and MS12D.
-
-### MS12C · Schema provisioning and database isolation
-
-Standalone Flyway provisions one business schema and history per registered UUID. Activation requires a completed migration. Business repositories receive an immutable registry tenant binding and use transaction-local search paths on shared pools. Existing public data is preserved separately. Production processes still use one configured tenant until authenticated routing and tenant-aware messaging are implemented.
-
-The sequential JUnit run passed 232 scenarios including 14 TenantIsolation.feature examples. Coverage includes the default tenant, callback reads and mutations, duplicate policy and transaction identifiers, independent scheduler state, suspended or missing tenants, repeat migration and one-backend commit and rollback checks. Module compilation and formatting passed. A disposable packaged stack rejected early activation, provisioned and activated a second tenant and registered a default callback. The recovery demo replayed four Kafka references without extra delivery.
-
-### MS12D · Tenant-aware authentication
-
-Management and receiver requests now bind signed tenant UUIDs to active registry entries and either the configured tenant or a matching hostname. Platform administration uses separate credentials. The sequential JUnit run passed all 262 Cucumber scenarios, including 30 TenantAuthentication.feature cases. Formatting checks and make clients-demo passed. A disposable shared-domain Compose stack verified matching and mismatched hosts through the console proxy for management, platform and receiver requests. Worker isolation remains in MS12E.
-
-### MS12E · Tenant scheduler and delivery
-
-Scheduler replicas discover active tenants on each pass. Policy ownership, retry leases, retention, publication and executor claims stay in the selected schema. Kafka references, partition keys and callback idempotency keys include the tenant UUID. Reactivation reopens current queued publications.
-
-The clean sequential JUnit suite passed 282 scenarios including 20 TenantDelivery.feature examples. Module compilation, formatting and make recovery-demo passed. In a separate disposable Compose run, two scheduler replicas, Kafka and one executor recorded one successful HTTP delivery per tenant for two schemas with identical business identifiers. Shared Kinesis and Kafka callback credentials still need live provider verification. Drain older references before switching worker versions.
-
-### MS12F · Platform onboarding console
-
-The platform dashboard supports registration, search, status filters, editing, migration readiness, activation, suspension, reactivation and pending cancellation. The detail endpoint uses the same Flyway check as activation. Provisioning remains a standalone job.
-
-TypeScript and Vite builds passed. The packaged management API passed a disposable shared-domain check through the console proxy. The check covered operator denial, duplicate prevention, editing, migration readiness before and after provisioning, blocked early activation, activation, suspension, reactivation, protected active registrations and pending cancellation. The browser workflow is reserved for manual review. No console Cucumber tests were added.
-
-### MS12F.1 · Platform separation
-
-The independent tenant-console and platform-console builds passed. The new platform module owns /platform/tenants. The management service no longer exposes registry routes. Separate in-memory service registries and HTTP exchanges passed 286 sequential JUnit Cucumber cases including route isolation and provisioning readiness. A temporary SaaS stack passed registration through reactivation and pending cancellation. Tenant operations continued after both platform containers stopped. A fresh dedicated stack served the dashboard API with no platform applications. Browser review remains manual. Next is MS12G worker restart and replay isolation.
-
-### MS12G · Tenant isolation and recovery
-
-The sequential JUnit run passed 293 scenarios, including 27 TenantDelivery.feature examples. Seven new cases cover interrupted publication, partial completion in either tenant, replay after completion, success while offline, lease recovery and cross-tenant completion fencing.
-
-The packaged tenant-recovery-demo passed with two tenant schemas sharing business identifiers. Both Kafka groups consumed four references with zero lag. The one resolution before execution suppressed only its own callback. Three correctly routed deliveries and their attempt counts remained unchanged after replay.
-
-MS16 records the tenant-console archive request for immediate and scheduled runs. MS13 is next.
+Local demo administrators can open Submit message from a client row with a short-lived sender token. The issuer uses the registered service and records GENERATE_TOKEN. The console build passed. A disposable browser check verified the client ID, matching policy selection with another service present, HTTP 202 submission, audit visibility and disabled-client denial in both the table and the issuer.
 
 ### MS13 · CDK prerequisite stack
 
-Implemented the TypeScript prerequisite project with optional customer VPC, database and broker inputs, private EC2 nodes and dedicated encrypted data volumes, PostgreSQL 16, ECR repositories, role-specific Secrets Manager references, logs and separate Fargate execution and task roles. The optional SaaS platform has its own database login secret. The runtime contract and teardown instructions are documented.
+Implemented the TypeScript prerequisite project with optional customer VPC, database and broker inputs, private EC2 nodes and dedicated encrypted data volumes, PostgreSQL 16, ECR repositories, role-specific Secrets Manager references, logs and separate Fargate execution and task roles. The runtime contract and teardown instructions are documented.
 
 All 18 local CDK tests passed including all 16 stage and resource combinations. Clean Docker Node builds synthesized development, production and the customer resource example. No resources were deployed. Account-level connectivity, database grants and live IAM validation remain open. MS13.3 installs and validates Kafka on the provisioned hosts. MS14 deploys Fargate services and migrations.
 
-### MS13.1 · CDK separation and JSON configuration
+### MS13.1 · CDK configuration
 
-The SaaS platform, SaaS tenant and OnPrem each have prerequisite and runtime entry points. `make cdk-test` passed all 26 tests. CDK synthesized all 12 dev and prod combinations without AWS lookups. Root Make targets also synthesized the production platform runtime and the OnPrem imported-resource example. No AWS deployment was performed.
+Dedicated installation profiles live under cdk/prerequisite/config and cdk/runtime/config.
 
 ### MS13.3 · Kafka on EC2
 
@@ -323,31 +303,9 @@ All 29 CDK tests passed and 12 application profiles synthesized offline. Four me
 
 No AWS resources were deployed. Actual EC2 startup, Secrets Manager permissions, private connectivity from tasks, EBS reattachment, CloudWatch alarms and teardown require a live account. These remain MS13.3 acceptance work.
 
-### MS14 and MS14.1 · Runtime deployment and dashboards
+### MS14–19 · Runtime, packaging and operations
 
-The three runtime apps provision host-filtered HTTPS routes, Route 53 aliases, private Fargate tasks, versioned console assets and CloudWatch dashboards. Added guarded ECR publication and independent Flyway execution commands. The default SaaS profiles use public ingress. OnPrem uses an internal ALB. Sample services remain paused.
-
-All 33 CDK tests passed. All 12 app and environment combinations synthesized without AWS lookups using both compiled console builds. Native packaging and the local MS08 recovery demo passed after refreshing stale Scala build outputs. Replay consumed four records without another callback. Verified trust bundle placement in a staged native package. No AWS changes were made. Complete MS13.3 live checks before testing ECR, ECS, RDS migration, routing, dashboard metrics, scaling and rollback in an approved account.
-
-### MS15 · Distribution and upgrades
-
-Built internal candidate `0.1.0-dev.1` with five generated sbt-native-packager build contexts, compiled tenant console, OnPrem CDK, Compose management scripts, license notices and a 127-component application SBOM. The archive and all packaged files passed SHA-256 verification. Reusing the same release version was refused. No external publication or AWS deployment occurred.
-
-All 33 CDK tests passed and the extracted OnPrem runtime synthesized. The packaged Compose test migrated a fresh PostgreSQL database, added a second tenant, refused maintenance while writers ran, verified an authenticated callback read and restored the database into a fresh target. The first corruption rehearsal exposed an ineffective shell guard. Explicit checksum failure now prevents database creation and existing targets are refused. A repeat authenticated read succeeded after switching databases. Disposable containers and volumes were removed.
-
-Both platform and tenant V001 baselines remain intact. Temporary V002 and V003 migrations ran together in order on the registry and both tenant schemas. A repeat execution left the data unchanged. Real historical compatibility is pending the first production freeze. Review product licensing, notices, Jakarta Transaction source obligations and final container inventories before distribution. Live AWS recovery remains unverified.
-
-### MS16 · Tenant archive jobs
-
-The management service runs manual and recurring archive jobs in bounded tenant transactions. The tenant console previews age-based selection and shows schedule, progress, counts and failures. Completed attempts and published execution references move to tenant-local PostgreSQL archive tables. Recovery history stays readable and payload redaction remains independent. V001 includes the new tables.
-
-The JUnit Cucumber suite passed 322 scenarios, including 29 archive cases with one When each. Tests cover permissions, tenant separation, age boundaries, live work exclusions, concurrent requests and workers, interruption, failed batch rollback, safe retry, history and redaction. The packaged management service completed authenticated manual and scheduled jobs with the restricted application login against a fresh disposable database. Tenant-console production build passed. UI acceptance is reserved for manual review.
-
-### MS17–19 · Configuration history, tenant roles and console login
-
-MS17 records callback and policy revisions in the tenant V001 baseline and retains registration snapshots for pending transactions. MS18 adds tenant-local membership and per-request permission checks. MS19 supports an existing Cognito pool through runtime JSON and shared PKCE login in both consoles. Local manual and sender-token flows remain available.
-
-All 352 sequential JUnit Cucumber scenarios, 34 CDK tests and three simulated browser authentication tests passed. Both consoles built. No AWS resources were deployed. Real Cognito sign-in, logout and manual UI review remain open. Existing development databases need a fresh baseline or an explicit upgrade plan before adopting the revised V001.
+See the feature tracker for runtime deployment, archive jobs, release verification, configuration history, directory access and console login.
 
 ### MS21 · Enterprise pilot first
 
@@ -366,3 +324,89 @@ All 41 CDK tests and 357 JUnit Cucumber scenarios passed. Real Cognito login, MF
 ### MS21.3 · Prerequisite deployment attempt
 
 RDS rejected the dedicated PostgreSQL instance with ServiceLimitExceeded under the AWS free account plan. CloudFormation reached ROLLBACK_COMPLETE for RetryAgain-onprem-prerequisite-dev. All listed resources reached DELETE_COMPLETE, the pilot VPC was absent and RetryAgain-CDKToolkit remained CREATE_COMPLETE. No runtime was deployed. Confirm the account plan and database capacity before retrying.
+
+### MS22 · Standalone local retry loop
+
+A single retryagain schema holds all business tables. One console and a local issuer support the management and receiver APIs. The scheduler and executor use Kafka and record no-op deliveries as attempts without resolving business status. Both CDK apps live directly under cdk. Previous database volumes were retained separately. No automatic data migration is included.
+
+241 JUnit Cucumber scenarios and 35 CDK tests passed. The local Docker demo verified three no-op attempts and EXHAUSTED through both the detail and dashboard APIs. Browser acceptance remains manual.
+
+### MS24 · Kafka transaction ingestion
+
+The Kafka receiver uses dedicated topic-to-service mappings and calls the existing registration service. The console can publish using the sender-authorized bridge. The HTTP direct path is still the default. No database migration was needed.
+
+283 JUnit Cucumber scenarios passed. The real local broker accepted a console failure, a direct SUCCESS and a malformed record. The latter reached the DLQ and the consumer group reported zero lag. A clean disposable stack configured with BillingService and Orders topics passed both Kafka and HTTP demos for Orders. Live broker ACL and TLS provisioning remain deployment responsibilities.
+
+### MS25 · Asynchronous bulk retry operations
+
+Confirmation queues a frozen selection in PostgreSQL. A separate Kafka worker schedules batches with atomic progress and audit records. The console tracks history, individual outcomes and dead letters. Pause, resume, cancellation and reprocessing require an operator reason. Expiry overrides remain separate.
+
+314 sequential JUnit Cucumber scenarios passed. Local Docker verified two-batch scheduling, duplicate confirmation, pause and resume, callback dispatch and audit counts. A fresh isolated stack recovered after worker restart, cancelled outstanding work and replayed an unknown-policy rejection after the policy was created. Browser review is manual.
+
+### MS26 · Callback destinations
+
+[Configuration examples](docs/CALLBACKS_AND_POLICIES.md) cover Kafka broker addresses, SQS queue URLs and SNS topic ARNs. The console supports creating and editing each destination. The local delivery check uses a real Kafka broker and simulated AWS endpoints. External TLS brokers and live AWS delivery remain unverified.
+
+### MS27 · Callback authentication and connectivity
+
+Reconciled the callback, policy history and retry snapshot milestones with their acceptance coverage. MS28 carries the remaining MS02 checks. MS29–MS34 cover policy options, notifications, quarantine, reports, scalability and packaging.
+
+The [credential guide](docs/CALLBACK_AUTH.md) covers shared HTTP and Kafka authentication, AWS profiles and endpoint overrides. Operators can review reference assignments and check saved callbacks without creating retry attempts. Deployment configuration owns secret provisioning and rotation.
+
+All 359 sequential JUnit Cucumber scenarios passed, including 30 new CallbackSecurity scenarios. The console production build passed. The Docker checks verified eight deliveries and eight read-only checks, five authentication modes against a local HTTPS service, and PLAIN plus both SCRAM variants against a TLS Kafka broker. Local console assets, credential listing and the Python callback HEAD response were verified through the proxy. AWS services were simulated. Live IAM role assumption, customer brokers, client certificate handshakes and manual browser review remain external checks.
+
+### MS28 · Transaction reliability and concurrency
+
+The existing receiver and PostgreSQL transaction logic passed all 12 new [receiver reliability scenarios](scala-services/acceptance-tests/src/test/resources/cucumber/features/ReceiverReliability.feature). The complete sequential JUnit Cucumber suite passed 371 scenarios. Each race starts independent HTTP exchanges against one in-memory app. Separate batches replace the registry and Hikari pool while retaining the database. Tests cover competing registrations, conflict handling, concurrent acknowledgments, service and group isolation, and replay after resolution.
+
+The isolated Docker recovery check restarted the receiver, scheduler and executor. Replaying the two original failures returned RESOLVED and repeating success preserved the initial timestamp, revision and attempt count. Kafka replay produced no additional callbacks. This closes the remaining MS02 verification work.
+
+A success received before the original failure is visible may return 404. Retry that acknowledgment after confirming registration. See the [receiver contract](README.md#receiver-replay-and-concurrency). No production or schema changes were needed.
+
+### MS29 · Advanced retry policies
+
+Implemented custom delay sequences, manual approval per attempt, and optional business calendars for every strategy. Registration captures the interval and calendar. Both scheduler and executor check delivery windows. Releasing manual work preserves its remaining budget. Successful acknowledgment still resolves it immediately.
+
+All 411 JUnit Cucumber scenarios passed, including 40 new cases. The console production build passed. The isolated [Docker check](scripts/check-advanced-policies.sh) verified a two-attempt sequence, a single manual release and holiday deferral. Flyway validated the local development database after the V001 update. The refreshed console bundle and MANUAL filter were checked through the local proxy. Browser review remains manual.
+
+### MS30 · Alerting and notifications
+
+[Alert rules](docs/ALERTS.md) evaluate scheduler lag, callback failures, exhaustion and unresolved age globally or by service and group. Management persists incident transitions, retries notifications with stable IDs and routes escalation and recovery through saved callbacks. The console supports rule management, current readings and delivery history.
+
+All 450 sequential JUnit Cucumber scenarios passed, including 39 new Alert.feature cases. The console built successfully. The isolated HTTP check verified a 503 retry, escalation and recovery at both destinations without charging a transaction attempt. The existing eight delivery and eight connectivity checks passed. Flyway validated the updated local baseline. The console assets and both list APIs were verified through the proxy. No rules were enabled in the local installation. Browser review and external delivery checks remain manual.
+
+### MS31 · Quarantine and manual intervention
+
+Added scoped operator actions, atomic revision checks, audit records, console controls and a QUARANTINED filter. [Recovery operations](docs/RECOVERY_OPERATIONS.md) describes release and the per-transaction 24-hour override. Bulk retries continue to respect holds and elapsed deadlines.
+
+Verified 473 scenarios through the JUnit Cucumber runner on fresh PostgreSQL, including concurrent requests, blocked delivery, bounded expiry and late success. Built the console and local management and migrator images. Applied the three constraint changes to the checksum-verified local baseline, validated Flyway and checked the served bundle and authenticated dashboard filter. Browser interaction remains a manual check.
+
+### MS32 · Analytics and recovery reports
+
+Added [recovery reports](docs/RECOVERY_OPERATIONS.md#recovery-reports), daily UTC activity including archived attempts, current outcomes by registration date, mean recovery time, console filters and CSV export.
+
+Verified 481 scenarios through the JUnit Cucumber runner including eight new report cases. Built management and the console, checked CSV formatting and reconciled all additive totals against 30 daily rows through the local authenticated proxy. Interactive console review remains manual.
+
+### MS33 · Performance and scalability
+
+Added make load-test and three sequential Cucumber scenarios with bounded internal concurrency, database checks and latency and throughput reporting. Compared 10,001 rows with scheduler batches of 100 and 50 and bulk batches of 500 and 250. Retained deployment defaults based on the [local results and limitations](docs/PERFORMANCE.md). Both load runs passed and the full JUnit suite passed 484 scenarios on isolated PostgreSQL.
+
+### MS34 · Enterprise installation and release packaging
+
+Built internal candidate 0.1.0-dev.36 with seven native-packager contexts. Included Kafka ingestion in Compose startup, shutdown and the maintenance guard. The verifier checks image membership, manifest coverage, private profile exclusion, inventory and both CDK layers. The extracted installer passed fresh installation, synthetic V002/V003 upgrade, repeat migration, backup, corrupted backup rejection, restore to a new database and authenticated reads after switching to it. The production schema remains V001.
+
+Archive SHA-256 is ee081a4f6e3d3d49d507da486ae716538631af3d6e11a1026fd574926a19ba3a. Verified 660 manifest entries and 133 component records. This candidate supersedes dev.34 and dev.35 and includes the encrypted broker disk fix. The inventory reported no missing license metadata. [Redistribution review](distribution/REDISTRIBUTION.md) and product terms remain outstanding before external distribution.
+
+The AWS pilot provisions repositories for four services plus migration. Kafka receiver and bulk retry worker deployment, IAM, topic permissions and transport configuration require separate runtime integration before parity with Compose. Keep the AWS runtime stopped until reviewed.
+
+### MS21.3 · Paid account retry and live prerequisite verification
+
+RetryAgain-onprem-prerequisite-dev in us-east-1 reached UPDATE_COMPLETE. The previous rolled-back stack was empty before deletion. Verified private encrypted PostgreSQL 16.13 available, five immutable ECR repositories, security-group-only inbound rules and one private Kafka 4.2.0 broker. Corrected the wipefs option, verified the new snapshot-free volume identity and used the one-time first-boot procedure in cdk/kafka.md. Confirmed XFS, the same topic ID after the broker update, three in-sync partitions at replication factor one, seven-day retention, scheduler write and executor read ACLs, active quorum leader and both alarms OK.
+
+The stack remains running and incurs charges. No runtime, image publication, SQL role provisioning or migration was performed. Application connectivity and live data-plane checks remain part of MS21. Store live identifiers outside the release package.
+
+### MS21.4 · Live application runtime
+
+The dev prerequisite and runtime stacks reached UPDATE_COMPLETE in us-east-1. Published seven immutable 0.1.0-dev.36 images using the public RDS CA. Updated the source CDK for Kafka ingestion and bulk work. The release archive predates these infrastructure updates. Verified private database logins, Flyway exit 0, application grants and removal of the temporary provisioning job. The live stack runs one task each for management with the console, HTTP receiver, scheduler, executor, Kafka receiver and bulk worker.
+
+All 36 CDK tests passed. Verified three stable Kafka consumer groups, all three healthy ALB target groups, CloudFront console HTML and assets, Cognito redirects, login discovery and unauthenticated API rejection. The initial administrator invitation was requested. First sign-in, TOTP, authenticated submission, retry lifecycle and recovery remain separate acceptance work. Use the stack ConsoleUrl output from an allowed network. Keep the stack running only while needed.
