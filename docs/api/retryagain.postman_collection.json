@@ -1,0 +1,1149 @@
+{
+  "info": {
+    "name": "RetryAgain",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "item": [
+    {
+      "item": [
+        {
+          "name": "ListAlertEvents",
+          "request": {
+            "description": "Requires retryagain.manage.",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{operatorToken}}"
+              }
+            ],
+            "method": "GET",
+            "url": "{{managementUrl}}/management/alert-events"
+          }
+        },
+        {
+          "name": "ListAlertRules",
+          "request": {
+            "description": "Requires retryagain.manage.",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{operatorToken}}"
+              }
+            ],
+            "method": "GET",
+            "url": "{{managementUrl}}/management/alerts"
+          }
+        },
+        {
+          "name": "CreateAlertRule",
+          "request": {
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"callbackId\": \"replace-me\",\n  \"enabled\": false,\n  \"metric\": \"OLDEST_DUE_LAG_SECONDS\",\n  \"name\": \"replace-me\",\n  \"threshold\": 1\n}"
+            },
+            "description": "Requires retryagain.manage. Send Content-Type: application/json; version=1.0 even for an empty body.",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{operatorToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json; version=1.0"
+              }
+            ],
+            "method": "POST",
+            "url": "{{managementUrl}}/management/alerts"
+          }
+        },
+        {
+          "name": "DeleteAlertRule",
+          "request": {
+            "description": "Requires retryagain.manage.",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{operatorToken}}"
+              }
+            ],
+            "method": "DELETE",
+            "url": "{{managementUrl}}/management/alerts/{{id}}"
+          }
+        },
+        {
+          "name": "GetAlertRule",
+          "request": {
+            "description": "Requires retryagain.manage.",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{operatorToken}}"
+              }
+            ],
+            "method": "GET",
+            "url": "{{managementUrl}}/management/alerts/{{id}}"
+          }
+        },
+        {
+          "name": "UpdateAlertRule",
+          "request": {
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"callbackId\": \"replace-me\",\n  \"enabled\": false,\n  \"metric\": \"OLDEST_DUE_LAG_SECONDS\",\n  \"name\": \"replace-me\",\n  \"threshold\": 1\n}"
+            },
+            "description": "Requires retryagain.manage. Send Content-Type: application/json; version=1.0 even for an empty body.",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{operatorToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json; version=1.0"
+              }
+            ],
+            "method": "PUT",
+            "url": "{{managementUrl}}/management/alerts/{{id}}"
+          }
+        },
+        {
+          "name": "ListApiClients",
+          "request": {
+            "description": "Requires retryagain.manage and client administration permission.",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{operatorToken}}"
+              }
+            ],
+            "method": "GET",
+            "url": "{{managementUrl}}/management/api-clients"
+          }
+        },
+        {
+          "name": "RegisterApiClient",
+          "request": {
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"clientId\": \"replace-me\",\n  \"transactionServiceName\": \"replace-me\"\n}"
+            },
+            "description": "Requires retryagain.manage and client administration permission. Send Content-Type: application/json; version=1.0 even for an empty body.",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{operatorToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json; version=1.0"
+              }
+            ],
+            "method": "POST",
+            "url": "{{managementUrl}}/management/api-clients"
+          }
+        },
+        {
+          "name": "ChangeApiClient",
+          "request": {
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"action\": \"ROTATE\",\n  \"revision\": 1\n}"
+            },
+            "description": "Requires retryagain.manage and client administration permission. Send Content-Type: application/json; version=1.0 even for an empty body.",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{operatorToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json; version=1.0"
+              }
+            ],
+            "method": "POST",
+            "url": "{{managementUrl}}/management/api-clients/{{clientId}}"
+          }
+        },
+        {
+          "name": "GetArchive",
+          "request": {
+            "description": "Requires retryagain.manage.",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{operatorToken}}"
+              }
+            ],
+            "method": "GET",
+            "url": "{{managementUrl}}/management/archives"
+          }
+        },
+        {
+          "name": "PreviewArchive",
+          "request": {
+            "description": "Requires retryagain.manage.",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{operatorToken}}"
+              }
+            ],
+            "method": "GET",
+            "url": "{{managementUrl}}/management/archives/preview?ageDays={{ageDays}}"
+          }
+        },
+        {
+          "name": "StartArchive",
+          "request": {
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"ageDays\": 1\n}"
+            },
+            "description": "Requires retryagain.manage. Send Content-Type: application/json; version=1.0 even for an empty body.",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{operatorToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json; version=1.0"
+              }
+            ],
+            "method": "POST",
+            "url": "{{managementUrl}}/management/archives/runs"
+          }
+        },
+        {
+          "name": "DisableArchiveSchedule",
+          "request": {
+            "description": "Requires retryagain.manage.",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{operatorToken}}"
+              }
+            ],
+            "method": "DELETE",
+            "url": "{{managementUrl}}/management/archives/schedule"
+          }
+        },
+        {
+          "name": "SetArchiveSchedule",
+          "request": {
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"ageDays\": 1,\n  \"everyHours\": 1\n}"
+            },
+            "description": "Requires retryagain.manage. Send Content-Type: application/json; version=1.0 even for an empty body.",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{operatorToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json; version=1.0"
+              }
+            ],
+            "method": "PUT",
+            "url": "{{managementUrl}}/management/archives/schedule"
+          }
+        },
+        {
+          "name": "ListBulkOperations",
+          "request": {
+            "description": "Requires retryagain.manage.",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{operatorToken}}"
+              }
+            ],
+            "method": "GET",
+            "url": "{{managementUrl}}/management/bulk-retries"
+          }
+        },
+        {
+          "name": "PreviewBulkRetry",
+          "request": {
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"allMatching\": false,\n  \"filters\": {}\n}"
+            },
+            "description": "Requires retryagain.manage. Send Content-Type: application/json; version=1.0 even for an empty body.",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{operatorToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json; version=1.0"
+              }
+            ],
+            "method": "POST",
+            "url": "{{managementUrl}}/management/bulk-retries/preview"
+          }
+        },
+        {
+          "name": "GetBulkOperation",
+          "request": {
+            "description": "Requires retryagain.manage.",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{operatorToken}}"
+              }
+            ],
+            "method": "GET",
+            "url": "{{managementUrl}}/management/bulk-retries/{{operationId}}"
+          }
+        },
+        {
+          "name": "ControlBulkOperation",
+          "request": {
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"command\": \"replace-me\",\n  \"reason\": \"replace-me\",\n  \"revision\": 1\n}"
+            },
+            "description": "Requires retryagain.manage. Send Content-Type: application/json; version=1.0 even for an empty body.",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{operatorToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json; version=1.0"
+              }
+            ],
+            "method": "POST",
+            "url": "{{managementUrl}}/management/bulk-retries/{{operationId}}/control"
+          }
+        },
+        {
+          "name": "ConfirmBulkRetry",
+          "request": {
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"reason\": \"replace-me\"\n}"
+            },
+            "description": "Requires retryagain.manage. Send Content-Type: application/json; version=1.0 even for an empty body.",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{operatorToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json; version=1.0"
+              }
+            ],
+            "method": "POST",
+            "url": "{{managementUrl}}/management/bulk-retries/{{previewId}}/confirm"
+          }
+        },
+        {
+          "name": "ListCallbackCredentials",
+          "request": {
+            "description": "Requires retryagain.manage.",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{operatorToken}}"
+              }
+            ],
+            "method": "GET",
+            "url": "{{managementUrl}}/management/callback-credentials"
+          }
+        },
+        {
+          "name": "ListCallbacks",
+          "request": {
+            "description": "Requires retryagain.manage.",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{operatorToken}}"
+              }
+            ],
+            "method": "GET",
+            "url": "{{managementUrl}}/management/callbacks"
+          }
+        },
+        {
+          "name": "CreateCallback",
+          "request": {
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"endpoint\": {\n    \"noop\": {}\n  },\n  \"name\": \"InvoiceCallback\"\n}"
+            },
+            "description": "Requires retryagain.manage. Send Content-Type: application/json; version=1.0 even for an empty body.",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{operatorToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json; version=1.0"
+              }
+            ],
+            "method": "POST",
+            "url": "{{managementUrl}}/management/callbacks"
+          }
+        },
+        {
+          "name": "DeleteCallback",
+          "request": {
+            "description": "Requires retryagain.manage.",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{operatorToken}}"
+              }
+            ],
+            "method": "DELETE",
+            "url": "{{managementUrl}}/management/callbacks/{{id}}"
+          }
+        },
+        {
+          "name": "GetCallback",
+          "request": {
+            "description": "Requires retryagain.manage.",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{operatorToken}}"
+              }
+            ],
+            "method": "GET",
+            "url": "{{managementUrl}}/management/callbacks/{{id}}"
+          }
+        },
+        {
+          "name": "UpdateCallback",
+          "request": {
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"endpoint\": {\n    \"noop\": {}\n  },\n  \"name\": \"InvoiceCallback\"\n}"
+            },
+            "description": "Requires retryagain.manage. Send Content-Type: application/json; version=1.0 even for an empty body.",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{operatorToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json; version=1.0"
+              }
+            ],
+            "method": "PUT",
+            "url": "{{managementUrl}}/management/callbacks/{{id}}"
+          }
+        },
+        {
+          "name": "CallbackHistory",
+          "request": {
+            "description": "Requires retryagain.manage.",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{operatorToken}}"
+              }
+            ],
+            "method": "GET",
+            "url": "{{managementUrl}}/management/callbacks/{{id}}/history"
+          }
+        },
+        {
+          "name": "TestCallbackConnection",
+          "request": {
+            "description": "Requires retryagain.manage. Send Content-Type: application/json; version=1.0 even for an empty body.",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{operatorToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json; version=1.0"
+              }
+            ],
+            "method": "POST",
+            "url": "{{managementUrl}}/management/callbacks/{{id}}/test"
+          }
+        },
+        {
+          "name": "GetDashboard",
+          "request": {
+            "description": "Requires retryagain.manage.",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{operatorToken}}"
+              }
+            ],
+            "method": "GET",
+            "url": "{{managementUrl}}/management/dashboard"
+          }
+        },
+        {
+          "name": "ListDeadLetters",
+          "request": {
+            "description": "Requires retryagain.manage.",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{operatorToken}}"
+              }
+            ],
+            "method": "GET",
+            "url": "{{managementUrl}}/management/dead-letters"
+          }
+        },
+        {
+          "name": "RedriveDeadLetter",
+          "request": {
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"reason\": \"replace-me\"\n}"
+            },
+            "description": "Requires retryagain.manage. Send Content-Type: application/json; version=1.0 even for an empty body.",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{operatorToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json; version=1.0"
+              }
+            ],
+            "method": "POST",
+            "url": "{{managementUrl}}/management/dead-letters/{{letterId}}/redrive"
+          }
+        },
+        {
+          "name": "CurrentPermissions",
+          "request": {
+            "description": "Requires retryagain.manage.",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{operatorToken}}"
+              }
+            ],
+            "method": "GET",
+            "url": "{{managementUrl}}/management/me"
+          }
+        },
+        {
+          "name": "GetOperationalMetrics",
+          "request": {
+            "description": "Requires retryagain.manage.",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{operatorToken}}"
+              }
+            ],
+            "method": "GET",
+            "url": "{{managementUrl}}/management/metrics"
+          }
+        },
+        {
+          "name": "ListPolicies",
+          "request": {
+            "description": "Requires retryagain.manage.",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{operatorToken}}"
+              }
+            ],
+            "method": "GET",
+            "url": "{{managementUrl}}/management/policies"
+          }
+        },
+        {
+          "name": "CreatePolicy",
+          "request": {
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"callbackId\": \"d26bd635-3bf8-477c-a90b-c8729b1e596a\",\n  \"retryCount\": 3,\n  \"retryInterval\": {\n    \"fixed\": {\n      \"intervalSeconds\": 60\n    }\n  },\n  \"transactionGroupName\": \"InvoiceDemo\",\n  \"transactionServiceName\": \"BillingService\"\n}"
+            },
+            "description": "Requires retryagain.manage. Send Content-Type: application/json; version=1.0 even for an empty body.",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{operatorToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json; version=1.0"
+              }
+            ],
+            "method": "POST",
+            "url": "{{managementUrl}}/management/policies"
+          }
+        },
+        {
+          "name": "GetRecoveryAudit",
+          "request": {
+            "description": "Requires retryagain.manage.",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{operatorToken}}"
+              }
+            ],
+            "method": "GET",
+            "url": "{{managementUrl}}/management/recovery/{{serviceName}}/{{groupName}}/audit"
+          }
+        },
+        {
+          "name": "PauseGroup",
+          "request": {
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"reason\": \"replace-me\"\n}"
+            },
+            "description": "Requires retryagain.manage. Send Content-Type: application/json; version=1.0 even for an empty body.",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{operatorToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json; version=1.0"
+              }
+            ],
+            "method": "POST",
+            "url": "{{managementUrl}}/management/recovery/{{serviceName}}/{{groupName}}/pause"
+          }
+        },
+        {
+          "name": "ResumeGroup",
+          "request": {
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"reason\": \"replace-me\"\n}"
+            },
+            "description": "Requires retryagain.manage. Send Content-Type: application/json; version=1.0 even for an empty body.",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{operatorToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json; version=1.0"
+              }
+            ],
+            "method": "POST",
+            "url": "{{managementUrl}}/management/recovery/{{serviceName}}/{{groupName}}/resume"
+          }
+        },
+        {
+          "name": "SearchRecovery",
+          "request": {
+            "description": "Requires retryagain.manage.",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{operatorToken}}"
+              }
+            ],
+            "method": "GET",
+            "url": "{{managementUrl}}/management/recovery/{{serviceName}}/{{groupName}}/transactions?correlationId={{correlationId}}"
+          }
+        },
+        {
+          "name": "GetRecovery",
+          "request": {
+            "description": "Requires retryagain.manage.",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{operatorToken}}"
+              }
+            ],
+            "method": "GET",
+            "url": "{{managementUrl}}/management/recovery/{{serviceName}}/{{groupName}}/transactions/{{id}}"
+          }
+        },
+        {
+          "name": "OverrideExpiryTransaction",
+          "request": {
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"expectedRevision\": 1,\n  \"reason\": \"replace-me\"\n}"
+            },
+            "description": "Requires retryagain.manage. Send Content-Type: application/json; version=1.0 even for an empty body.",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{operatorToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json; version=1.0"
+              }
+            ],
+            "method": "POST",
+            "url": "{{managementUrl}}/management/recovery/{{serviceName}}/{{groupName}}/transactions/{{id}}/override-expiry"
+          }
+        },
+        {
+          "name": "QuarantineTransaction",
+          "request": {
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"expectedRevision\": 1,\n  \"reason\": \"replace-me\"\n}"
+            },
+            "description": "Requires retryagain.manage. Send Content-Type: application/json; version=1.0 even for an empty body.",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{operatorToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json; version=1.0"
+              }
+            ],
+            "method": "POST",
+            "url": "{{managementUrl}}/management/recovery/{{serviceName}}/{{groupName}}/transactions/{{id}}/quarantine"
+          }
+        },
+        {
+          "name": "ReleaseTransaction",
+          "request": {
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"expectedRevision\": 1,\n  \"reason\": \"replace-me\"\n}"
+            },
+            "description": "Requires retryagain.manage. Send Content-Type: application/json; version=1.0 even for an empty body.",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{operatorToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json; version=1.0"
+              }
+            ],
+            "method": "POST",
+            "url": "{{managementUrl}}/management/recovery/{{serviceName}}/{{groupName}}/transactions/{{id}}/release"
+          }
+        },
+        {
+          "name": "ReplayTransaction",
+          "request": {
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"expectedRevision\": 1,\n  \"reason\": \"replace-me\"\n}"
+            },
+            "description": "Requires retryagain.manage. Send Content-Type: application/json; version=1.0 even for an empty body.",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{operatorToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json; version=1.0"
+              }
+            ],
+            "method": "POST",
+            "url": "{{managementUrl}}/management/recovery/{{serviceName}}/{{groupName}}/transactions/{{id}}/replay"
+          }
+        },
+        {
+          "name": "GetRecoveryReport",
+          "request": {
+            "description": "Requires retryagain.manage.",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{operatorToken}}"
+              }
+            ],
+            "method": "GET",
+            "url": "{{managementUrl}}/management/reports/recovery?from={{from}}&until={{until}}"
+          }
+        },
+        {
+          "name": "ListSchedulers",
+          "request": {
+            "description": "Requires retryagain.manage.",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{operatorToken}}"
+              }
+            ],
+            "method": "GET",
+            "url": "{{managementUrl}}/management/schedulers"
+          }
+        },
+        {
+          "name": "CreateScheduler",
+          "request": {
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"InvoiceScheduler\"\n}"
+            },
+            "description": "Requires retryagain.manage. Send Content-Type: application/json; version=1.0 even for an empty body.",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{operatorToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json; version=1.0"
+              }
+            ],
+            "method": "POST",
+            "url": "{{managementUrl}}/management/schedulers"
+          }
+        },
+        {
+          "name": "DeleteScheduler",
+          "request": {
+            "description": "Requires retryagain.manage.",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{operatorToken}}"
+              }
+            ],
+            "method": "DELETE",
+            "url": "{{managementUrl}}/management/schedulers/{{id}}"
+          }
+        },
+        {
+          "name": "GetScheduler",
+          "request": {
+            "description": "Requires retryagain.manage.",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{operatorToken}}"
+              }
+            ],
+            "method": "GET",
+            "url": "{{managementUrl}}/management/schedulers/{{id}}"
+          }
+        },
+        {
+          "name": "UpdateScheduler",
+          "request": {
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"InvoiceScheduler\"\n}"
+            },
+            "description": "Requires retryagain.manage. Send Content-Type: application/json; version=1.0 even for an empty body.",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{operatorToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json; version=1.0"
+              }
+            ],
+            "method": "PUT",
+            "url": "{{managementUrl}}/management/schedulers/{{id}}"
+          }
+        },
+        {
+          "name": "SetSchedulerPolicies",
+          "request": {
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"policies\": [\n    {\n      \"transactionGroupName\": \"InvoiceDemo\",\n      \"transactionServiceName\": \"BillingService\"\n    }\n  ]\n}"
+            },
+            "description": "Replace the entire assignment atomically. An empty list detaches all policies.\n\nRequires retryagain.manage. Send Content-Type: application/json; version=1.0 even for an empty body.",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{operatorToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json; version=1.0"
+              }
+            ],
+            "method": "PUT",
+            "url": "{{managementUrl}}/management/schedulers/{{id}}/policies"
+          }
+        },
+        {
+          "name": "StartScheduler",
+          "request": {
+            "description": "Requires retryagain.manage. Send Content-Type: application/json; version=1.0 even for an empty body.",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{operatorToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json; version=1.0"
+              }
+            ],
+            "method": "POST",
+            "url": "{{managementUrl}}/management/schedulers/{{id}}/start"
+          }
+        },
+        {
+          "name": "StopScheduler",
+          "request": {
+            "description": "Requires retryagain.manage. Send Content-Type: application/json; version=1.0 even for an empty body.",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{operatorToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json; version=1.0"
+              }
+            ],
+            "method": "POST",
+            "url": "{{managementUrl}}/management/schedulers/{{id}}/stop"
+          }
+        },
+        {
+          "name": "DeletePolicy",
+          "request": {
+            "description": "Requires retryagain.manage.",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{operatorToken}}"
+              }
+            ],
+            "method": "DELETE",
+            "url": "{{managementUrl}}/management/services/{{serviceName}}/groups/{{groupName}}/policy"
+          }
+        },
+        {
+          "name": "GetPolicy",
+          "request": {
+            "description": "Requires retryagain.manage.",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{operatorToken}}"
+              }
+            ],
+            "method": "GET",
+            "url": "{{managementUrl}}/management/services/{{serviceName}}/groups/{{groupName}}/policy"
+          }
+        },
+        {
+          "name": "UpdatePolicy",
+          "request": {
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"callbackId\": \"d26bd635-3bf8-477c-a90b-c8729b1e596a\",\n  \"retryCount\": 3,\n  \"retryInterval\": {\n    \"fixed\": {\n      \"intervalSeconds\": 60\n    }\n  },\n  \"transactionGroupName\": \"InvoiceDemo\",\n  \"transactionServiceName\": \"BillingService\"\n}"
+            },
+            "description": "Requires retryagain.manage. Send Content-Type: application/json; version=1.0 even for an empty body.",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{operatorToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json; version=1.0"
+              }
+            ],
+            "method": "PUT",
+            "url": "{{managementUrl}}/management/services/{{serviceName}}/groups/{{groupName}}/policy"
+          }
+        },
+        {
+          "name": "PolicyHistory",
+          "request": {
+            "description": "Requires retryagain.manage.",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{operatorToken}}"
+              }
+            ],
+            "method": "GET",
+            "url": "{{managementUrl}}/management/services/{{serviceName}}/groups/{{groupName}}/policy/history"
+          }
+        },
+        {
+          "name": "ListUsers",
+          "request": {
+            "description": "Requires retryagain.manage and user administration permission.",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{operatorToken}}"
+              }
+            ],
+            "method": "GET",
+            "url": "{{managementUrl}}/management/users"
+          }
+        },
+        {
+          "name": "PutUser",
+          "request": {
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"enabled\": false,\n  \"role\": \"replace-me\",\n  \"subject\": \"replace-me\"\n}"
+            },
+            "description": "Requires retryagain.manage and user administration permission. Send Content-Type: application/json; version=1.0 even for an empty body.",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{operatorToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json; version=1.0"
+              }
+            ],
+            "method": "PUT",
+            "url": "{{managementUrl}}/management/users"
+          }
+        }
+      ],
+      "name": "Management"
+    },
+    {
+      "item": [
+        {
+          "name": "Health",
+          "request": {
+            "description": "Health",
+            "header": [],
+            "method": "GET",
+            "url": "{{receiverUrl}}/health"
+          }
+        },
+        {
+          "name": "SubmitTransaction",
+          "request": {
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"contractVersion\": \"1.0\",\n  \"transactionGroupName\": \"InvoiceDemo\",\n  \"transactionPayload\": {\n    \"invoiceId\": \"INV-1001\"\n  },\n  \"transactionServiceName\": \"BillingService\",\n  \"transactionStatus\": \"FAILED\",\n  \"transactionTimestamp\": \"2026-01-01T12:00:00Z\",\n  \"transactionUUID\": \"d26bd635-3bf8-477c-a90b-c8729b1e596a\"\n}"
+            },
+            "description": "Requires Content-Type: application/json; version=1.0.\nNew failures return 202. Replays and acknowledgments return 200.\n\nRequires retryagain.submit with matching transactionServiceName. Send Content-Type: application/json; version=1.0 even for an empty body.",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{senderToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json; version=1.0"
+              }
+            ],
+            "method": "POST",
+            "url": "{{receiverUrl}}/transactions"
+          }
+        },
+        {
+          "name": "PublishTransaction",
+          "request": {
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"contractVersion\": \"1.0\",\n  \"transactionGroupName\": \"InvoiceDemo\",\n  \"transactionPayload\": {\n    \"invoiceId\": \"INV-1001\"\n  },\n  \"transactionServiceName\": \"BillingService\",\n  \"transactionStatus\": \"FAILED\",\n  \"transactionTimestamp\": \"2026-01-01T12:00:00Z\",\n  \"transactionUUID\": \"d26bd635-3bf8-477c-a90b-c8729b1e596a\"\n}"
+            },
+            "description": "Authenticated console bridge. Acceptance means Kafka acknowledged the record.\n\nRequires retryagain.submit with matching transactionServiceName. Send Content-Type: application/json; version=1.0 even for an empty body.",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{senderToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json; version=1.0"
+              }
+            ],
+            "method": "POST",
+            "url": "{{receiverUrl}}/transactions/kafka"
+          }
+        }
+      ],
+      "name": "Receiver"
+    }
+  ],
+  "variable": [
+    {
+      "key": "ageDays",
+      "value": ""
+    },
+    {
+      "key": "clientId",
+      "value": ""
+    },
+    {
+      "key": "correlationId",
+      "value": ""
+    },
+    {
+      "key": "from",
+      "value": ""
+    },
+    {
+      "key": "groupName",
+      "value": "InvoiceDemo"
+    },
+    {
+      "key": "id",
+      "value": ""
+    },
+    {
+      "key": "letterId",
+      "value": ""
+    },
+    {
+      "key": "managementUrl",
+      "value": "http://127.0.0.1:8081"
+    },
+    {
+      "key": "operationId",
+      "value": ""
+    },
+    {
+      "key": "operatorToken",
+      "value": ""
+    },
+    {
+      "key": "previewId",
+      "value": ""
+    },
+    {
+      "key": "receiverUrl",
+      "value": "http://127.0.0.1:8080"
+    },
+    {
+      "key": "senderToken",
+      "value": ""
+    },
+    {
+      "key": "serviceName",
+      "value": "BillingService"
+    },
+    {
+      "key": "until",
+      "value": ""
+    }
+  ]
+}

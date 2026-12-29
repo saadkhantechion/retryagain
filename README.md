@@ -1,8 +1,18 @@
 # RetryAgain
 
-RetryAgain is a self-hosted service for retrying failed business transactions. Applications report failures over HTTP or Kafka. Operators decide when to retry, where to send the original payload and how to handle transactions that still need attention.
+RetryAgain is a self-hosted service for retrying failed business transactions. **It works with synchronous and asynchronous applications in any language** as long as they can report failures over HTTP or Kafka and provide a callback destination for retries.
 
-[Quick start](#quick-start) · [Architecture](#architecture) · [User guide](docs/USER_GUIDE.md) · [AWS deployment](cdk/README.md) · [Apache 2.0](LICENSE)
+A synchronous HTTP service can expose a retry endpoint. An asynchronous worker can consume retries from a Kafka topic or an SQS queue. You can also mix the two. For example, a web API can report a failed request over HTTP and have a background worker retry it later through SQS.
+
+[Quick start](#quick-start) · [API integration](docs/api/README.md) · [Architecture](#architecture) · [User guide](docs/USER_GUIDE.md) · [AWS deployment](cdk/README.md) · [Apache 2.0](LICENSE)
+
+## API-first integration
+
+**The console is optional.** Provision callbacks, policies and schedulers from CI/CD, report failures from application code and trigger bulk retries from an incident response workflow. The management and receiver APIs use separate permissions so applications can report outcomes without administrative access.
+
+Start with the [API integration guide](docs/api/README.md) for authentication, curl and Python examples. With the local stack running, use `make api-docs` to explore both APIs in [Swagger UI](http://127.0.0.1:8090).
+
+[Management OpenAPI](docs/api/management.openapi.json) · [Receiver OpenAPI](docs/api/receiver.openapi.json) · [Postman collection](docs/api/retryagain.postman_collection.json)
 
 ## Why RetryAgain?
 
@@ -196,7 +206,7 @@ See the [callback and policy operations](docs/CALLBACKS_AND_POLICIES.md) for man
 
 Edit [transactions.smithy](scala-services/smithydef/src/main/smithy/transactions.smithy) for messages and [receiver-api.smithy](scala-services/smithydef/src/main/smithy/receiver-api.smithy) for HTTP operations and errors. From `scala-services/`, run `sbt smithydef/compile` to regenerate the Scala code. Generated files stay under `target/`. Run `sbt Test/compile` to check all consumers.
 
-From the repository root, run `python3 scripts/export-openapi.py` after local compilation to write `scala-services/target/receiver.openapi.json`. Use this export for API consumers. The raw Smithy4s 0.19.14 OpenAPI output assumes JSON responses and lists only the default success code. The export documents both response representations and HTTP 200 replay behavior.
+Run `make openapi` at the repository root to refresh the [published API files](docs/api/README.md#maintain-the-reference). Run `make openapi-check` to check for drift before committing.
 
 The generated `ReceiverService[IO]` is implemented by `ReceiverServiceDefault`. Smithy4s builds the http4s routes. The v1 compatibility middleware preserves sender fields for duplicate comparison, limits requests to one MiB and returns plain text by default. Smithy clients explicitly request `Accept: application/json` and receive JSON strings for modeled results.
 

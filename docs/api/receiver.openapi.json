@@ -1,0 +1,469 @@
+{
+  "components": {
+    "schemas": {
+      "BrokerUnavailableErrorPayload": {
+        "default": "BROKER_UNAVAILABLE",
+        "type": "string"
+      },
+      "HealthOutputPayload": {
+        "type": "string"
+      },
+      "IngressNotConfiguredErrorPayload": {
+        "default": "INGRESS_NOT_CONFIGURED",
+        "type": "string"
+      },
+      "InvalidMessageErrorPayload": {
+        "default": "INVALID",
+        "type": "string"
+      },
+      "PayloadConflictErrorPayload": {
+        "default": "CONFLICT",
+        "type": "string"
+      },
+      "PublishTransactionOutputPayload": {
+        "type": "string"
+      },
+      "ServiceForbiddenErrorPayload": {
+        "default": "FORBIDDEN",
+        "type": "string"
+      },
+      "StorageFailureErrorPayload": {
+        "default": "ERROR",
+        "type": "string"
+      },
+      "SubmitTransactionOutputPayload": {
+        "type": "string"
+      },
+      "TooLargeErrorPayload": {
+        "default": "TOO_LARGE",
+        "type": "string"
+      },
+      "TransactionEnvelope": {
+        "description": "The sender supplies a stable UUID scoped by service and group.",
+        "properties": {
+          "contractVersion": {
+            "pattern": "^1[.]0$",
+            "type": "string"
+          },
+          "transactionCorrelationId": {
+            "type": "string"
+          },
+          "transactionFailureCode": {
+            "type": "string"
+          },
+          "transactionFailureMessage": {
+            "type": "string"
+          },
+          "transactionGroupName": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "transactionMetadata": {
+            "$ref": "#/components/schemas/TransactionMetadata"
+          },
+          "transactionPayload": {
+            "description": "Opaque JSON value or string (including XML, plain text or Base64).\nRequired for FAILED. A SUCCESS acknowledgment may omit it."
+          },
+          "transactionServiceName": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "transactionStatus": {
+            "$ref": "#/components/schemas/TransactionStatus"
+          },
+          "transactionTimestamp": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "transactionUUID": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "contractVersion",
+          "transactionGroupName",
+          "transactionServiceName",
+          "transactionStatus",
+          "transactionTimestamp",
+          "transactionUUID"
+        ],
+        "type": "object"
+      },
+      "TransactionMetadata": {
+        "additionalProperties": {},
+        "description": "A JSON object with sender-defined keys and JSON values.",
+        "type": "object"
+      },
+      "TransactionStatus": {
+        "enum": [
+          "FAILED",
+          "SUCCESS"
+        ],
+        "type": "string"
+      },
+      "UnknownPolicyErrorPayload": {
+        "default": "UNKNOWN_POLICY",
+        "type": "string"
+      },
+      "UnknownTransactionErrorPayload": {
+        "default": "UNKNOWN",
+        "type": "string"
+      }
+    },
+    "securitySchemes": {
+      "smithy.api.httpBearerAuth": {
+        "bearerFormat": "JWT",
+        "scheme": "bearer",
+        "type": "http"
+      }
+    }
+  },
+  "info": {
+    "title": "RetryAgain Receiver",
+    "version": "1.0"
+  },
+  "openapi": "3.0.2",
+  "paths": {
+    "/health": {
+      "get": {
+        "operationId": "Health",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HealthOutputPayload"
+                }
+              },
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/HealthOutputPayload"
+                }
+              }
+            },
+            "description": "Health 200 response"
+          }
+        },
+        "security": [],
+        "summary": "Health",
+        "tags": [
+          "ReceiverService"
+        ]
+      }
+    },
+    "/transactions": {
+      "post": {
+        "description": "Requires Content-Type: application/json; version=1.0.\nNew failures return 202. Replays and acknowledgments return 200.\n\nRequires retryagain.submit with matching transactionServiceName. Send Content-Type: application/json; version=1.0 even for an empty body.",
+        "operationId": "SubmitTransaction",
+        "requestBody": {
+          "content": {
+            "application/json; version=1.0": {
+              "example": {
+                "contractVersion": "1.0",
+                "transactionGroupName": "InvoiceDemo",
+                "transactionPayload": {
+                  "invoiceId": "INV-1001"
+                },
+                "transactionServiceName": "BillingService",
+                "transactionStatus": "FAILED",
+                "transactionTimestamp": "2026-01-01T12:00:00Z",
+                "transactionUUID": "d26bd635-3bf8-477c-a90b-c8729b1e596a"
+              },
+              "schema": {
+                "$ref": "#/components/schemas/TransactionEnvelope"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SubmitTransactionOutputPayload"
+                }
+              },
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/SubmitTransactionOutputPayload"
+                }
+              }
+            },
+            "description": "Existing transaction or success acknowledgment"
+          },
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SubmitTransactionOutputPayload"
+                }
+              },
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/SubmitTransactionOutputPayload"
+                }
+              }
+            },
+            "description": "SubmitTransaction 202 response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InvalidMessageErrorPayload"
+                }
+              },
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/InvalidMessageErrorPayload"
+                }
+              }
+            },
+            "description": "InvalidMessage 400 response"
+          },
+          "401": {
+            "description": "Missing or invalid bearer token"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ServiceForbiddenErrorPayload"
+                }
+              },
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ServiceForbiddenErrorPayload"
+                }
+              }
+            },
+            "description": "ServiceForbidden 403 response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UnknownTransactionErrorPayload"
+                }
+              },
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/UnknownTransactionErrorPayload"
+                }
+              }
+            },
+            "description": "UnknownTransaction 404 response"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PayloadConflictErrorPayload"
+                }
+              },
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/PayloadConflictErrorPayload"
+                }
+              }
+            },
+            "description": "PayloadConflict 409 response"
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TooLargeErrorPayload"
+                }
+              },
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/TooLargeErrorPayload"
+                }
+              }
+            },
+            "description": "TooLarge 413 response"
+          },
+          "415": {
+            "description": "Unsupported Content-Type or API version"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UnknownPolicyErrorPayload"
+                }
+              },
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/UnknownPolicyErrorPayload"
+                }
+              }
+            },
+            "description": "UnknownPolicy 422 response"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StorageFailureErrorPayload"
+                }
+              },
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/StorageFailureErrorPayload"
+                }
+              }
+            },
+            "description": "StorageFailure 500 response"
+          }
+        },
+        "summary": "Submit Transaction",
+        "tags": [
+          "ReceiverService"
+        ]
+      }
+    },
+    "/transactions/kafka": {
+      "post": {
+        "description": "Authenticated console bridge. Acceptance means Kafka acknowledged the record.\n\nRequires retryagain.submit with matching transactionServiceName. Send Content-Type: application/json; version=1.0 even for an empty body.",
+        "operationId": "PublishTransaction",
+        "requestBody": {
+          "content": {
+            "application/json; version=1.0": {
+              "example": {
+                "contractVersion": "1.0",
+                "transactionGroupName": "InvoiceDemo",
+                "transactionPayload": {
+                  "invoiceId": "INV-1001"
+                },
+                "transactionServiceName": "BillingService",
+                "transactionStatus": "FAILED",
+                "transactionTimestamp": "2026-01-01T12:00:00Z",
+                "transactionUUID": "d26bd635-3bf8-477c-a90b-c8729b1e596a"
+              },
+              "schema": {
+                "$ref": "#/components/schemas/TransactionEnvelope"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PublishTransactionOutputPayload"
+                }
+              },
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/PublishTransactionOutputPayload"
+                }
+              }
+            },
+            "description": "PublishTransaction 202 response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InvalidMessageErrorPayload"
+                }
+              },
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/InvalidMessageErrorPayload"
+                }
+              }
+            },
+            "description": "InvalidMessage 400 response"
+          },
+          "401": {
+            "description": "Missing or invalid bearer token"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ServiceForbiddenErrorPayload"
+                }
+              },
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ServiceForbiddenErrorPayload"
+                }
+              }
+            },
+            "description": "ServiceForbidden 403 response"
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TooLargeErrorPayload"
+                }
+              },
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/TooLargeErrorPayload"
+                }
+              }
+            },
+            "description": "TooLarge 413 response"
+          },
+          "415": {
+            "description": "Unsupported Content-Type or API version"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/IngressNotConfiguredErrorPayload"
+                }
+              },
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/IngressNotConfiguredErrorPayload"
+                }
+              }
+            },
+            "description": "IngressNotConfigured 422 response"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BrokerUnavailableErrorPayload"
+                }
+              },
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/BrokerUnavailableErrorPayload"
+                }
+              }
+            },
+            "description": "BrokerUnavailable 503 response"
+          }
+        },
+        "summary": "Publish Transaction",
+        "tags": [
+          "ReceiverService"
+        ]
+      }
+    }
+  },
+  "security": [
+    {
+      "smithy.api.httpBearerAuth": []
+    }
+  ],
+  "servers": [
+    {
+      "description": "Local Docker stack",
+      "url": "http://127.0.0.1:8080"
+    }
+  ]
+}

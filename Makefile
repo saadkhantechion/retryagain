@@ -152,3 +152,19 @@ local-bulk-demo: ## Verify asynchronous retries, throttling, controls and schedu
 .PHONY: aws-sender-token
 aws-sender-token: ## Copy the AWS pilot BillingService sender token to the macOS clipboard
 	AWS_PROFILE=megaphone-admin python3 scripts/pilot-sender-token.py
+
+.PHONY: openapi openapi-check api-docs
+openapi: ## Refresh published OpenAPI and Postman files from Smithy
+	cd scala-services && sbt --server 'smithydef/compile'
+	python3 scripts/export-openapi.py
+
+openapi-check: ## Check API documentation for drift without rewriting files
+	cd scala-services && sbt --server 'smithydef/compile'
+	python3 scripts/export-openapi.py --check
+	python3 scripts/check-api-docs.py
+
+api-docs: ## Serve interactive Swagger UI on localhost with the local stack running
+	@echo "Open http://127.0.0.1:8090 (Ctrl-C to stop)"
+	docker run --rm --network retryagain-local_default -p 127.0.0.1:8090:8080 \
+	  -v "$(CURDIR)/docs/api:/reference:ro" --entrypoint nginx \
+	  swaggerapi/swagger-ui:v5.21.0 -c /reference/nginx.conf -g 'daemon off;'

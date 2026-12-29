@@ -1,8 +1,8 @@
 # RetryAgain milestones
 
-**Current milestone — MS21.4 · AWS runtime · deployed and smoke tested**
+**Current milestone — MS35 · API-first integration and documentation · verified locally**
 
-**Next action —** The AWS pilot is live and billable. Complete first sign-in, MFA and an authenticated end-to-end retry rehearsal.
+**Next action —** Check the API contracts job on the next push. The MS21.4 AWS pilot remains live and billable.
 
 [Feature tracker](docs/FEATURE_TRACKER.md) · [Local setup](README.md) · [Design notes](.tmp/brainstorming.md) · [Shared design discussion](https://chatgpt.com/share/6b2e1a18-0d40-83ea-82a1-194566ac215e)
 
@@ -101,6 +101,7 @@ See the [module guide](README.md#scala-modules) for the current implementation b
 | MS32 | Locally verified · RA-033 | Analytics and recovery reports | Report outcomes, time to recovery and retry trends. |
 | MS33 | Locally verified · RA-034 | [Performance and scalability](docs/PERFORMANCE.md) | Load-test ingestion, scheduling and bulk work before tuning batch defaults. |
 | MS34 | Internal candidate verified · RA-035 | Enterprise installation and release packaging | Review distribution, upgrades, rollback and installation readiness with MS15. |
+| MS35 | Locally verified · RA-037 | [API-first integration and documentation](docs/api/README.md) | Publish both OpenAPI specs, Swagger UI, Postman, authentication and automation examples. Check for drift in CI. |
 
 ## Later candidates
 
@@ -410,3 +411,9 @@ The stack remains running and incurs charges. No runtime, image publication, SQL
 The dev prerequisite and runtime stacks reached UPDATE_COMPLETE in us-east-1. Published seven immutable 0.1.0-dev.36 images using the public RDS CA. Updated the source CDK for Kafka ingestion and bulk work. The release archive predates these infrastructure updates. Verified private database logins, Flyway exit 0, application grants and removal of the temporary provisioning job. The live stack runs one task each for management with the console, HTTP receiver, scheduler, executor, Kafka receiver and bulk worker.
 
 All 36 CDK tests passed. Verified three stable Kafka consumer groups, all three healthy ALB target groups, CloudFront console HTML and assets, Cognito redirects, login discovery and unauthenticated API rejection. The initial administrator invitation was requested. First sign-in, TOTP, authenticated submission, retry lifecycle and recovery remain separate acceptance work. Use the stack ConsoleUrl output from an allowed network. Keep the stack running only while needed.
+
+### MS35 · API-first integration and documentation
+
+Published the [integration guide](docs/api/README.md), receiver and management OpenAPI 3.0.2 files and a Postman v2.1 collection. `make openapi` derives them from Smithy. `make api-docs` runs Swagger UI against the local stack. `make openapi-check` checks drift, route coverage, authentication and version headers.
+
+A clean Smithy build reproduced the files. Both OpenAPI documents and the Postman collection passed schema validation. Headless Chrome rendered 58 management operations and three receiver operations. The local proxy returned 401 without credentials and 200 for an authenticated callback listing. Python and curl examples verified failure submission, acknowledgment and a RESOLVED lookup in isolated Compose projects. The hosted GitHub Actions run is pending the next push.

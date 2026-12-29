@@ -1,0 +1,5668 @@
+{
+  "components": {
+    "schemas": {
+      "AlertDefinition": {
+        "properties": {
+          "callbackId": {
+            "type": "string"
+          },
+          "enabled": {
+            "type": "boolean"
+          },
+          "escalationAfterSeconds": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "escalationCallbackId": {
+            "type": "string"
+          },
+          "metric": {
+            "$ref": "#/components/schemas/AlertMetric"
+          },
+          "name": {
+            "type": "string"
+          },
+          "threshold": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "transactionGroupName": {
+            "type": "string"
+          },
+          "transactionServiceName": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "callbackId",
+          "enabled",
+          "metric",
+          "name",
+          "threshold"
+        ],
+        "type": "object"
+      },
+      "AlertEvent": {
+        "properties": {
+          "attempts": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "destinationId": {
+            "type": "string"
+          },
+          "message": {
+            "$ref": "#/components/schemas/AlertNotification"
+          },
+          "status": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "attempts",
+          "destinationId",
+          "message",
+          "status"
+        ],
+        "type": "object"
+      },
+      "AlertMetric": {
+        "enum": [
+          "OLDEST_DUE_LAG_SECONDS",
+          "CALLBACK_FAILURES_5M",
+          "EXHAUSTED",
+          "UNRESOLVED_SECONDS"
+        ],
+        "type": "string"
+      },
+      "AlertNotification": {
+        "description": "Metadata only. Retries of the same notification keep their eventId.",
+        "properties": {
+          "eventId": {
+            "type": "string"
+          },
+          "incidentId": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string"
+          },
+          "metric": {
+            "$ref": "#/components/schemas/AlertMetric"
+          },
+          "name": {
+            "type": "string"
+          },
+          "observed": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "occurredAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "ruleId": {
+            "type": "string"
+          },
+          "threshold": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "transactionGroupName": {
+            "type": "string"
+          },
+          "transactionServiceName": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "eventId",
+          "incidentId",
+          "kind",
+          "metric",
+          "name",
+          "observed",
+          "occurredAt",
+          "ruleId",
+          "threshold"
+        ],
+        "type": "object"
+      },
+      "AlertRule": {
+        "properties": {
+          "checkedAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "definition": {
+            "$ref": "#/components/schemas/AlertDefinition"
+          },
+          "escalatedAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "observed": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "openedAt": {
+            "format": "date-time",
+            "type": "string"
+          }
+        },
+        "required": [
+          "definition",
+          "id"
+        ],
+        "type": "object"
+      },
+      "ApiClient": {
+        "properties": {
+          "clientId": {
+            "type": "string"
+          },
+          "enabled": {
+            "type": "boolean"
+          },
+          "lastIssuedAt": {
+            "type": "string"
+          },
+          "revision": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "rotationPending": {
+            "type": "boolean"
+          },
+          "transactionServiceName": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "clientId",
+          "enabled",
+          "revision",
+          "rotationPending",
+          "transactionServiceName"
+        ],
+        "type": "object"
+      },
+      "ArchiveRun": {
+        "properties": {
+          "archived": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "attempts": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "cutoff": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "failure": {
+            "type": "string"
+          },
+          "finishedAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "publications": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "requestedAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          },
+          "trigger": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "archived",
+          "attempts",
+          "cutoff",
+          "id",
+          "publications",
+          "requestedAt",
+          "status",
+          "trigger"
+        ],
+        "type": "object"
+      },
+      "ArchiveSchedule": {
+        "properties": {
+          "ageDays": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "everyHours": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "nextRun": {
+            "format": "date-time",
+            "type": "string"
+          }
+        },
+        "required": [
+          "ageDays",
+          "everyHours",
+          "nextRun"
+        ],
+        "type": "object"
+      },
+      "Attempt": {
+        "properties": {
+          "attemptNumber": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "callbackType": {
+            "type": "string"
+          },
+          "completedAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "executionUUID": {
+            "type": "string"
+          },
+          "httpStatus": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "outcome": {
+            "type": "string"
+          },
+          "startedAt": {
+            "format": "date-time",
+            "type": "string"
+          }
+        },
+        "required": [
+          "attemptNumber",
+          "callbackType",
+          "executionUUID",
+          "outcome",
+          "startedAt"
+        ],
+        "type": "object"
+      },
+      "AuditEntry": {
+        "properties": {
+          "action": {
+            "type": "string"
+          },
+          "actor": {
+            "type": "string"
+          },
+          "reason": {
+            "type": "string"
+          },
+          "recordedAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "revision": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "transactionUUID": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "action",
+          "actor",
+          "reason",
+          "recordedAt"
+        ],
+        "type": "object"
+      },
+      "BackoffInterval": {
+        "properties": {
+          "initialDelaySeconds": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "maxDelaySeconds": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "multiplier": {
+            "format": "int32",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "initialDelaySeconds",
+          "maxDelaySeconds",
+          "multiplier"
+        ],
+        "type": "object"
+      },
+      "BulkItem": {
+        "properties": {
+          "group": {
+            "type": "string"
+          },
+          "outcome": {
+            "type": "string"
+          },
+          "service": {
+            "type": "string"
+          },
+          "transactionUUID": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "group",
+          "outcome",
+          "service",
+          "transactionUUID"
+        ],
+        "type": "object"
+      },
+      "BulkOperation": {
+        "properties": {
+          "actor": {
+            "type": "string"
+          },
+          "batchSize": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "delayMillis": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "eligible": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "filters": {
+            "$ref": "#/components/schemas/RecoveryFilter"
+          },
+          "matched": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "operationId": {
+            "type": "string"
+          },
+          "processed": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "reason": {
+            "type": "string"
+          },
+          "requestedAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "revision": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "scheduled": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "status": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "actor",
+          "batchSize",
+          "delayMillis",
+          "eligible",
+          "filters",
+          "matched",
+          "operationId",
+          "processed",
+          "reason",
+          "requestedAt",
+          "revision",
+          "scheduled",
+          "status"
+        ],
+        "type": "object"
+      },
+      "BusinessCalendar": {
+        "properties": {
+          "closesAt": {
+            "type": "string"
+          },
+          "holidays": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "opensAt": {
+            "type": "string"
+          },
+          "timeZone": {
+            "type": "string"
+          },
+          "weekdays": {
+            "description": "ISO weekday numbers, Monday = 1 through Sunday = 7.",
+            "items": {
+              "format": "int32",
+              "type": "integer"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "closesAt",
+          "opensAt",
+          "timeZone",
+          "weekdays"
+        ],
+        "type": "object"
+      },
+      "CallbackCredential": {
+        "properties": {
+          "alias": {
+            "type": "string"
+          },
+          "mechanism": {
+            "type": "string"
+          },
+          "transport": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "alias",
+          "mechanism",
+          "transport"
+        ],
+        "type": "object"
+      },
+      "CallbackDefinition": {
+        "properties": {
+          "endpoint": {
+            "$ref": "#/components/schemas/CallbackEndpoint"
+          },
+          "name": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "endpoint",
+          "name"
+        ],
+        "type": "object"
+      },
+      "CallbackEndpoint": {
+        "oneOf": [
+          {
+            "properties": {
+              "http": {
+                "$ref": "#/components/schemas/HttpDestination"
+              }
+            },
+            "required": [
+              "http"
+            ],
+            "title": "http",
+            "type": "object"
+          },
+          {
+            "properties": {
+              "kafka": {
+                "$ref": "#/components/schemas/KafkaDestination"
+              }
+            },
+            "required": [
+              "kafka"
+            ],
+            "title": "kafka",
+            "type": "object"
+          },
+          {
+            "properties": {
+              "kinesis": {
+                "$ref": "#/components/schemas/KinesisDestination"
+              }
+            },
+            "required": [
+              "kinesis"
+            ],
+            "title": "kinesis",
+            "type": "object"
+          },
+          {
+            "properties": {
+              "noop": {
+                "$ref": "#/components/schemas/NoopDestination"
+              }
+            },
+            "required": [
+              "noop"
+            ],
+            "title": "noop",
+            "type": "object"
+          },
+          {
+            "properties": {
+              "sns": {
+                "$ref": "#/components/schemas/SnsDestination"
+              }
+            },
+            "required": [
+              "sns"
+            ],
+            "title": "sns",
+            "type": "object"
+          },
+          {
+            "properties": {
+              "sqs": {
+                "$ref": "#/components/schemas/SqsDestination"
+              }
+            },
+            "required": [
+              "sqs"
+            ],
+            "title": "sqs",
+            "type": "object"
+          }
+        ]
+      },
+      "CallbackHistoryResponseContent": {
+        "properties": {
+          "entries": {
+            "items": {
+              "$ref": "#/components/schemas/Revision"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "entries"
+        ],
+        "type": "object"
+      },
+      "CallbackResult": {
+        "properties": {
+          "callback": {
+            "$ref": "#/components/schemas/CallbackDefinition"
+          },
+          "id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "callback",
+          "id"
+        ],
+        "type": "object"
+      },
+      "ChangeApiClientResponseContent": {
+        "properties": {
+          "client": {
+            "$ref": "#/components/schemas/ApiClient"
+          },
+          "clientSecret": {
+            "format": "password",
+            "type": "string"
+          }
+        },
+        "required": [
+          "client"
+        ],
+        "type": "object"
+      },
+      "ClientAction": {
+        "enum": [
+          "ROTATE",
+          "RETIRE",
+          "ENABLE",
+          "DISABLE"
+        ],
+        "type": "string"
+      },
+      "ClientChange": {
+        "properties": {
+          "action": {
+            "$ref": "#/components/schemas/ClientAction"
+          },
+          "revision": {
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "action",
+          "revision"
+        ],
+        "type": "object"
+      },
+      "ClientEvent": {
+        "properties": {
+          "action": {
+            "type": "string"
+          },
+          "actor": {
+            "type": "string"
+          },
+          "clientId": {
+            "type": "string"
+          },
+          "recordedAt": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "action",
+          "actor",
+          "clientId",
+          "recordedAt"
+        ],
+        "type": "object"
+      },
+      "ClientRegistration": {
+        "properties": {
+          "clientId": {
+            "type": "string"
+          },
+          "transactionServiceName": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "clientId",
+          "transactionServiceName"
+        ],
+        "type": "object"
+      },
+      "ConfirmBulkRetryRequestContent": {
+        "properties": {
+          "batchSize": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "delayMillis": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "reason": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "reason"
+        ],
+        "type": "object"
+      },
+      "ConfirmBulkRetryResponseContent": {
+        "properties": {
+          "operationId": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "operationId",
+          "status"
+        ],
+        "type": "object"
+      },
+      "ControlBulkOperationRequestContent": {
+        "properties": {
+          "command": {
+            "type": "string"
+          },
+          "reason": {
+            "type": "string"
+          },
+          "revision": {
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "command",
+          "reason",
+          "revision"
+        ],
+        "type": "object"
+      },
+      "ControlBulkOperationResponseContent": {
+        "properties": {
+          "operationId": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "operationId",
+          "status"
+        ],
+        "type": "object"
+      },
+      "CreateAlertRuleResponseContent": {
+        "properties": {
+          "checkedAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "definition": {
+            "$ref": "#/components/schemas/AlertDefinition"
+          },
+          "escalatedAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "observed": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "openedAt": {
+            "format": "date-time",
+            "type": "string"
+          }
+        },
+        "required": [
+          "definition",
+          "id"
+        ],
+        "type": "object"
+      },
+      "CreateCallbackResponseContent": {
+        "properties": {
+          "callback": {
+            "$ref": "#/components/schemas/CallbackDefinition"
+          },
+          "id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "callback",
+          "id"
+        ],
+        "type": "object"
+      },
+      "CreatePolicyResponseContent": {
+        "properties": {
+          "definition": {
+            "$ref": "#/components/schemas/PolicyDefinition"
+          },
+          "paused": {
+            "type": "boolean"
+          },
+          "version": {
+            "format": "int32",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "definition",
+          "paused",
+          "version"
+        ],
+        "type": "object"
+      },
+      "CreateSchedulerResponseContent": {
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "policies": {
+            "items": {
+              "$ref": "#/components/schemas/PolicyReference"
+            },
+            "type": "array"
+          },
+          "running": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "policies",
+          "running"
+        ],
+        "type": "object"
+      },
+      "CurrentPermissionsResponseContent": {
+        "properties": {
+          "permissions": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "permissions"
+        ],
+        "type": "object"
+      },
+      "DashboardRow": {
+        "properties": {
+          "group": {
+            "type": "string"
+          },
+          "service": {
+            "type": "string"
+          },
+          "transaction": {
+            "$ref": "#/components/schemas/RecoverySummary"
+          },
+          "updatedAt": {
+            "format": "date-time",
+            "type": "string"
+          }
+        },
+        "required": [
+          "group",
+          "service",
+          "transaction",
+          "updatedAt"
+        ],
+        "type": "object"
+      },
+      "DeadLetter": {
+        "properties": {
+          "letterId": {
+            "type": "string"
+          },
+          "reason": {
+            "type": "string"
+          },
+          "receivedAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "replayReason": {
+            "type": "string"
+          },
+          "replayedBy": {
+            "type": "string"
+          },
+          "source": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "letterId",
+          "reason",
+          "receivedAt",
+          "source",
+          "status"
+        ],
+        "type": "object"
+      },
+      "FixedInterval": {
+        "properties": {
+          "intervalSeconds": {
+            "format": "int32",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "intervalSeconds"
+        ],
+        "type": "object"
+      },
+      "GetAlertRuleResponseContent": {
+        "properties": {
+          "checkedAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "definition": {
+            "$ref": "#/components/schemas/AlertDefinition"
+          },
+          "escalatedAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "observed": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "openedAt": {
+            "format": "date-time",
+            "type": "string"
+          }
+        },
+        "required": [
+          "definition",
+          "id"
+        ],
+        "type": "object"
+      },
+      "GetArchiveResponseContent": {
+        "properties": {
+          "runs": {
+            "items": {
+              "$ref": "#/components/schemas/ArchiveRun"
+            },
+            "type": "array"
+          },
+          "schedule": {
+            "$ref": "#/components/schemas/ArchiveSchedule"
+          }
+        },
+        "required": [
+          "runs"
+        ],
+        "type": "object"
+      },
+      "GetBulkOperationResponseContent": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/BulkItem"
+            },
+            "type": "array"
+          },
+          "operation": {
+            "$ref": "#/components/schemas/BulkOperation"
+          }
+        },
+        "required": [
+          "items",
+          "operation"
+        ],
+        "type": "object"
+      },
+      "GetCallbackResponseContent": {
+        "properties": {
+          "callback": {
+            "$ref": "#/components/schemas/CallbackDefinition"
+          },
+          "id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "callback",
+          "id"
+        ],
+        "type": "object"
+      },
+      "GetDashboardResponseContent": {
+        "properties": {
+          "backlog": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "exhausted": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "expired": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "resolved": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "rows": {
+            "items": {
+              "$ref": "#/components/schemas/DashboardRow"
+            },
+            "type": "array"
+          },
+          "total": {
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "backlog",
+          "exhausted",
+          "expired",
+          "resolved",
+          "rows",
+          "total"
+        ],
+        "type": "object"
+      },
+      "GetOperationalMetricsResponseContent": {
+        "properties": {
+          "callbackFailuresLast5m": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "exhausted": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "oldestDueLagSeconds": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "overdue": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "queued": {
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "callbackFailuresLast5m",
+          "exhausted",
+          "oldestDueLagSeconds",
+          "overdue",
+          "queued"
+        ],
+        "type": "object"
+      },
+      "GetPolicyResponseContent": {
+        "properties": {
+          "definition": {
+            "$ref": "#/components/schemas/PolicyDefinition"
+          },
+          "paused": {
+            "type": "boolean"
+          },
+          "version": {
+            "format": "int32",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "definition",
+          "paused",
+          "version"
+        ],
+        "type": "object"
+      },
+      "GetRecoveryAuditResponseContent": {
+        "properties": {
+          "entries": {
+            "items": {
+              "$ref": "#/components/schemas/AuditEntry"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "entries"
+        ],
+        "type": "object"
+      },
+      "GetRecoveryReportResponseContent": {
+        "properties": {
+          "days": {
+            "items": {
+              "$ref": "#/components/schemas/RecoveryDay"
+            },
+            "type": "array"
+          },
+          "totals": {
+            "$ref": "#/components/schemas/RecoveryMetrics"
+          }
+        },
+        "required": [
+          "days",
+          "totals"
+        ],
+        "type": "object"
+      },
+      "GetRecoveryResponseContent": {
+        "format": "password",
+        "properties": {
+          "history": {
+            "items": {
+              "$ref": "#/components/schemas/Attempt"
+            },
+            "type": "array"
+          },
+          "payloadIsJson": {
+            "type": "boolean"
+          },
+          "transaction": {
+            "$ref": "#/components/schemas/RecoverySummary"
+          },
+          "transactionPayload": {
+            "description": "Original payload text, omitted unless requested by an operator and retained.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "history",
+          "transaction"
+        ],
+        "type": "object"
+      },
+      "GetSchedulerResponseContent": {
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "policies": {
+            "items": {
+              "$ref": "#/components/schemas/PolicyReference"
+            },
+            "type": "array"
+          },
+          "running": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "policies",
+          "running"
+        ],
+        "type": "object"
+      },
+      "HttpDestination": {
+        "properties": {
+          "authRef": {
+            "type": "string"
+          },
+          "url": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "url"
+        ],
+        "type": "object"
+      },
+      "KafkaDestination": {
+        "description": "Configure either a deployment-managed alias or a comma-separated bootstrap list.",
+        "properties": {
+          "authRef": {
+            "type": "string"
+          },
+          "bootstrapServers": {
+            "type": "string"
+          },
+          "clusterRef": {
+            "type": "string"
+          },
+          "securityProtocol": {
+            "type": "string"
+          },
+          "topic": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "topic"
+        ],
+        "type": "object"
+      },
+      "KinesisDestination": {
+        "properties": {
+          "region": {
+            "type": "string"
+          },
+          "roleRef": {
+            "type": "string"
+          },
+          "streamName": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "region",
+          "streamName"
+        ],
+        "type": "object"
+      },
+      "ListAlertEventsResponseContent": {
+        "properties": {
+          "events": {
+            "items": {
+              "$ref": "#/components/schemas/AlertEvent"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "events"
+        ],
+        "type": "object"
+      },
+      "ListAlertRulesResponseContent": {
+        "properties": {
+          "rules": {
+            "items": {
+              "$ref": "#/components/schemas/AlertRule"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "rules"
+        ],
+        "type": "object"
+      },
+      "ListApiClientsResponseContent": {
+        "properties": {
+          "clients": {
+            "items": {
+              "$ref": "#/components/schemas/ApiClient"
+            },
+            "type": "array"
+          },
+          "events": {
+            "items": {
+              "$ref": "#/components/schemas/ClientEvent"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "clients",
+          "events"
+        ],
+        "type": "object"
+      },
+      "ListBulkOperationsResponseContent": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/BulkOperation"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "type": "object"
+      },
+      "ListCallbackCredentialsResponseContent": {
+        "properties": {
+          "credentials": {
+            "items": {
+              "$ref": "#/components/schemas/CallbackCredential"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "credentials"
+        ],
+        "type": "object"
+      },
+      "ListCallbacksResponseContent": {
+        "properties": {
+          "callbacks": {
+            "items": {
+              "$ref": "#/components/schemas/CallbackResult"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "callbacks"
+        ],
+        "type": "object"
+      },
+      "ListDeadLettersResponseContent": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/DeadLetter"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "type": "object"
+      },
+      "ListPoliciesResponseContent": {
+        "properties": {
+          "policies": {
+            "items": {
+              "$ref": "#/components/schemas/PolicyResult"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "policies"
+        ],
+        "type": "object"
+      },
+      "ListSchedulersResponseContent": {
+        "properties": {
+          "schedulers": {
+            "items": {
+              "$ref": "#/components/schemas/SchedulerResult"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "schedulers"
+        ],
+        "type": "object"
+      },
+      "ListUsersResponseContent": {
+        "properties": {
+          "users": {
+            "items": {
+              "$ref": "#/components/schemas/Member"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "users"
+        ],
+        "type": "object"
+      },
+      "ManualInterval": {
+        "type": "object"
+      },
+      "Member": {
+        "properties": {
+          "enabled": {
+            "type": "boolean"
+          },
+          "role": {
+            "type": "string"
+          },
+          "subject": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "enabled",
+          "role",
+          "subject"
+        ],
+        "type": "object"
+      },
+      "NoopDestination": {
+        "type": "object"
+      },
+      "OverrideExpiryTransactionRequestContent": {
+        "properties": {
+          "expectedRevision": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "reason": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "expectedRevision",
+          "reason"
+        ],
+        "type": "object"
+      },
+      "PauseGroupRequestContent": {
+        "properties": {
+          "reason": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "reason"
+        ],
+        "type": "object"
+      },
+      "PolicyDefinition": {
+        "properties": {
+          "businessCalendar": {
+            "$ref": "#/components/schemas/BusinessCalendar"
+          },
+          "callbackId": {
+            "type": "string"
+          },
+          "retryCount": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "retryExpirySeconds": {
+            "description": "Optional lifetime measured from registration, in seconds.",
+            "format": "int32",
+            "minimum": 1,
+            "type": "integer"
+          },
+          "retryInterval": {
+            "$ref": "#/components/schemas/RetryInterval"
+          },
+          "transactionGroupName": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "transactionServiceName": {
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "callbackId",
+          "retryCount",
+          "retryInterval",
+          "transactionGroupName",
+          "transactionServiceName"
+        ],
+        "type": "object"
+      },
+      "PolicyHistoryResponseContent": {
+        "properties": {
+          "entries": {
+            "items": {
+              "$ref": "#/components/schemas/Revision"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "entries"
+        ],
+        "type": "object"
+      },
+      "PolicyReference": {
+        "properties": {
+          "transactionGroupName": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "transactionServiceName": {
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "transactionGroupName",
+          "transactionServiceName"
+        ],
+        "type": "object"
+      },
+      "PolicyResult": {
+        "properties": {
+          "definition": {
+            "$ref": "#/components/schemas/PolicyDefinition"
+          },
+          "paused": {
+            "type": "boolean"
+          },
+          "version": {
+            "format": "int32",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "definition",
+          "paused",
+          "version"
+        ],
+        "type": "object"
+      },
+      "PreviewArchiveResponseContent": {
+        "properties": {
+          "cutoff": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "eligible": {
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "cutoff",
+          "eligible"
+        ],
+        "type": "object"
+      },
+      "PreviewBulkRetryRequestContent": {
+        "properties": {
+          "allMatching": {
+            "type": "boolean"
+          },
+          "filters": {
+            "$ref": "#/components/schemas/RecoveryFilter"
+          },
+          "selected": {
+            "items": {
+              "$ref": "#/components/schemas/SelectedRetry"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "allMatching",
+          "filters"
+        ],
+        "type": "object"
+      },
+      "PreviewBulkRetryResponseContent": {
+        "properties": {
+          "eligible": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "exhausted": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "expiresAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "matched": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "pending": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "previewId": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "eligible",
+          "exhausted",
+          "expiresAt",
+          "matched",
+          "pending",
+          "previewId"
+        ],
+        "type": "object"
+      },
+      "PutUserRequestContent": {
+        "properties": {
+          "enabled": {
+            "type": "boolean"
+          },
+          "role": {
+            "type": "string"
+          },
+          "subject": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "enabled",
+          "role",
+          "subject"
+        ],
+        "type": "object"
+      },
+      "PutUserResponseContent": {
+        "properties": {
+          "enabled": {
+            "type": "boolean"
+          },
+          "role": {
+            "type": "string"
+          },
+          "subject": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "enabled",
+          "role",
+          "subject"
+        ],
+        "type": "object"
+      },
+      "QuarantineTransactionRequestContent": {
+        "properties": {
+          "expectedRevision": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "reason": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "expectedRevision",
+          "reason"
+        ],
+        "type": "object"
+      },
+      "RecoveryDay": {
+        "properties": {
+          "date": {
+            "type": "string"
+          },
+          "metrics": {
+            "$ref": "#/components/schemas/RecoveryMetrics"
+          }
+        },
+        "required": [
+          "date",
+          "metrics"
+        ],
+        "type": "object"
+      },
+      "RecoveryFilter": {
+        "properties": {
+          "dateField": {
+            "type": "string"
+          },
+          "failureCode": {
+            "type": "string"
+          },
+          "fromTime": {
+            "type": "string"
+          },
+          "group": {
+            "type": "string"
+          },
+          "maxAttempts": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "minAttempts": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "search": {
+            "type": "string"
+          },
+          "service": {
+            "type": "string"
+          },
+          "state": {
+            "type": "string"
+          },
+          "toTime": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "RecoveryMetrics": {
+        "properties": {
+          "attempts": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "delivered": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "exhausted": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "expired": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "meanRecoverySeconds": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "outstanding": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "quarantined": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "registered": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "resolved": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "unsuccessful": {
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "attempts",
+          "delivered",
+          "exhausted",
+          "expired",
+          "outstanding",
+          "quarantined",
+          "registered",
+          "resolved",
+          "unsuccessful"
+        ],
+        "type": "object"
+      },
+      "RecoverySummary": {
+        "properties": {
+          "attempts": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "correlationId": {
+            "type": "string"
+          },
+          "due": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "expiresAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "paused": {
+            "type": "boolean"
+          },
+          "retryLimit": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "revision": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "state": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          },
+          "transactionUUID": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "attempts",
+          "paused",
+          "retryLimit",
+          "revision",
+          "state",
+          "status",
+          "transactionUUID"
+        ],
+        "type": "object"
+      },
+      "RedriveDeadLetterRequestContent": {
+        "properties": {
+          "reason": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "reason"
+        ],
+        "type": "object"
+      },
+      "RegisterApiClientResponseContent": {
+        "properties": {
+          "client": {
+            "$ref": "#/components/schemas/ApiClient"
+          },
+          "clientSecret": {
+            "format": "password",
+            "type": "string"
+          }
+        },
+        "required": [
+          "client"
+        ],
+        "type": "object"
+      },
+      "ReleaseTransactionRequestContent": {
+        "properties": {
+          "expectedRevision": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "reason": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "expectedRevision",
+          "reason"
+        ],
+        "type": "object"
+      },
+      "ReplayTransactionRequestContent": {
+        "properties": {
+          "expectedRevision": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "reason": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "expectedRevision",
+          "reason"
+        ],
+        "type": "object"
+      },
+      "ResumeGroupRequestContent": {
+        "properties": {
+          "reason": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "reason"
+        ],
+        "type": "object"
+      },
+      "RetryInterval": {
+        "oneOf": [
+          {
+            "properties": {
+              "backoff": {
+                "$ref": "#/components/schemas/BackoffInterval"
+              }
+            },
+            "required": [
+              "backoff"
+            ],
+            "title": "backoff",
+            "type": "object"
+          },
+          {
+            "properties": {
+              "fixed": {
+                "$ref": "#/components/schemas/FixedInterval"
+              }
+            },
+            "required": [
+              "fixed"
+            ],
+            "title": "fixed",
+            "type": "object"
+          },
+          {
+            "properties": {
+              "manual": {
+                "$ref": "#/components/schemas/ManualInterval"
+              }
+            },
+            "required": [
+              "manual"
+            ],
+            "title": "manual",
+            "type": "object"
+          },
+          {
+            "properties": {
+              "sequence": {
+                "$ref": "#/components/schemas/SequenceInterval"
+              }
+            },
+            "required": [
+              "sequence"
+            ],
+            "title": "sequence",
+            "type": "object"
+          }
+        ]
+      },
+      "Revision": {
+        "properties": {
+          "definition": {},
+          "entityId": {
+            "type": "string"
+          },
+          "recordedAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "version": {
+            "format": "int32",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "definition",
+          "entityId",
+          "recordedAt",
+          "version"
+        ],
+        "type": "object"
+      },
+      "SchedulerDefinition": {
+        "properties": {
+          "name": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "type": "object"
+      },
+      "SchedulerPolicies": {
+        "properties": {
+          "policies": {
+            "items": {
+              "$ref": "#/components/schemas/PolicyReference"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "policies"
+        ],
+        "type": "object"
+      },
+      "SchedulerResult": {
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "policies": {
+            "items": {
+              "$ref": "#/components/schemas/PolicyReference"
+            },
+            "type": "array"
+          },
+          "running": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "policies",
+          "running"
+        ],
+        "type": "object"
+      },
+      "SearchRecoveryResponseContent": {
+        "properties": {
+          "transactions": {
+            "items": {
+              "$ref": "#/components/schemas/RecoverySummary"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "transactions"
+        ],
+        "type": "object"
+      },
+      "SelectedRetry": {
+        "properties": {
+          "group": {
+            "type": "string"
+          },
+          "revision": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "service": {
+            "type": "string"
+          },
+          "transactionUUID": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "group",
+          "revision",
+          "service",
+          "transactionUUID"
+        ],
+        "type": "object"
+      },
+      "SequenceInterval": {
+        "properties": {
+          "delaysSeconds": {
+            "items": {
+              "format": "int32",
+              "type": "integer"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "delaysSeconds"
+        ],
+        "type": "object"
+      },
+      "SetArchiveScheduleRequestContent": {
+        "properties": {
+          "ageDays": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "everyHours": {
+            "format": "int32",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "ageDays",
+          "everyHours"
+        ],
+        "type": "object"
+      },
+      "SetArchiveScheduleResponseContent": {
+        "properties": {
+          "ageDays": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "everyHours": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "nextRun": {
+            "format": "date-time",
+            "type": "string"
+          }
+        },
+        "required": [
+          "ageDays",
+          "everyHours",
+          "nextRun"
+        ],
+        "type": "object"
+      },
+      "SetSchedulerPoliciesResponseContent": {
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "policies": {
+            "items": {
+              "$ref": "#/components/schemas/PolicyReference"
+            },
+            "type": "array"
+          },
+          "running": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "policies",
+          "running"
+        ],
+        "type": "object"
+      },
+      "SnsDestination": {
+        "properties": {
+          "messageGroupId": {
+            "type": "string"
+          },
+          "region": {
+            "type": "string"
+          },
+          "roleRef": {
+            "type": "string"
+          },
+          "topicArn": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "region",
+          "topicArn"
+        ],
+        "type": "object"
+      },
+      "SqsDestination": {
+        "properties": {
+          "messageGroupId": {
+            "type": "string"
+          },
+          "queueUrl": {
+            "type": "string"
+          },
+          "region": {
+            "type": "string"
+          },
+          "roleRef": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "queueUrl",
+          "region"
+        ],
+        "type": "object"
+      },
+      "StartArchiveRequestContent": {
+        "properties": {
+          "ageDays": {
+            "format": "int32",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "ageDays"
+        ],
+        "type": "object"
+      },
+      "StartArchiveResponseContent": {
+        "properties": {
+          "archived": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "attempts": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "cutoff": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "failure": {
+            "type": "string"
+          },
+          "finishedAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "publications": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "requestedAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          },
+          "trigger": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "archived",
+          "attempts",
+          "cutoff",
+          "id",
+          "publications",
+          "requestedAt",
+          "status",
+          "trigger"
+        ],
+        "type": "object"
+      },
+      "StorageFailureErrorPayload": {
+        "default": "ERROR",
+        "type": "string"
+      },
+      "TestCallbackConnectionResponseContent": {
+        "properties": {
+          "connected": {
+            "type": "boolean"
+          },
+          "detail": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "connected",
+          "detail"
+        ],
+        "type": "object"
+      },
+      "UpdateAlertRuleResponseContent": {
+        "properties": {
+          "checkedAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "definition": {
+            "$ref": "#/components/schemas/AlertDefinition"
+          },
+          "escalatedAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "observed": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "openedAt": {
+            "format": "date-time",
+            "type": "string"
+          }
+        },
+        "required": [
+          "definition",
+          "id"
+        ],
+        "type": "object"
+      },
+      "UpdateCallbackResponseContent": {
+        "properties": {
+          "callback": {
+            "$ref": "#/components/schemas/CallbackDefinition"
+          },
+          "id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "callback",
+          "id"
+        ],
+        "type": "object"
+      },
+      "UpdatePolicyResponseContent": {
+        "properties": {
+          "definition": {
+            "$ref": "#/components/schemas/PolicyDefinition"
+          },
+          "paused": {
+            "type": "boolean"
+          },
+          "version": {
+            "format": "int32",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "definition",
+          "paused",
+          "version"
+        ],
+        "type": "object"
+      },
+      "UpdateSchedulerResponseContent": {
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "policies": {
+            "items": {
+              "$ref": "#/components/schemas/PolicyReference"
+            },
+            "type": "array"
+          },
+          "running": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "policies",
+          "running"
+        ],
+        "type": "object"
+      }
+    },
+    "securitySchemes": {
+      "smithy.api.httpBearerAuth": {
+        "bearerFormat": "JWT",
+        "scheme": "bearer",
+        "type": "http"
+      }
+    }
+  },
+  "info": {
+    "title": "RetryAgain Management",
+    "version": "1.0"
+  },
+  "openapi": "3.0.2",
+  "paths": {
+    "/management/alert-events": {
+      "get": {
+        "description": "Requires retryagain.manage.",
+        "operationId": "ListAlertEvents",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ListAlertEventsResponseContent"
+                }
+              }
+            },
+            "description": "ListAlertEvents 200 response"
+          },
+          "401": {
+            "description": "Missing or invalid bearer token"
+          },
+          "403": {
+            "description": "Insufficient permissions or service mismatch"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StorageFailureErrorPayload"
+                }
+              }
+            },
+            "description": "StorageFailure 500 response"
+          }
+        },
+        "summary": "List Alert Events",
+        "tags": [
+          "AlertApi"
+        ]
+      }
+    },
+    "/management/alerts": {
+      "get": {
+        "description": "Requires retryagain.manage.",
+        "operationId": "ListAlertRules",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ListAlertRulesResponseContent"
+                }
+              }
+            },
+            "description": "ListAlertRules 200 response"
+          },
+          "401": {
+            "description": "Missing or invalid bearer token"
+          },
+          "403": {
+            "description": "Insufficient permissions or service mismatch"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StorageFailureErrorPayload"
+                }
+              }
+            },
+            "description": "StorageFailure 500 response"
+          }
+        },
+        "summary": "List Alert Rules",
+        "tags": [
+          "AlertApi"
+        ]
+      },
+      "post": {
+        "description": "Requires retryagain.manage. Send Content-Type: application/json; version=1.0 even for an empty body.",
+        "operationId": "CreateAlertRule",
+        "requestBody": {
+          "content": {
+            "application/json; version=1.0": {
+              "schema": {
+                "$ref": "#/components/schemas/AlertDefinition"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CreateAlertRuleResponseContent"
+                }
+              }
+            },
+            "description": "CreateAlertRule 201 response"
+          },
+          "400": {
+            "description": "InvalidAlertRule 400 response"
+          },
+          "401": {
+            "description": "Missing or invalid bearer token"
+          },
+          "403": {
+            "description": "Insufficient permissions or service mismatch"
+          },
+          "404": {
+            "description": "CallbackNotFound 404 response"
+          },
+          "415": {
+            "description": "Unsupported Content-Type or API version"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StorageFailureErrorPayload"
+                }
+              }
+            },
+            "description": "StorageFailure 500 response"
+          }
+        },
+        "summary": "Create Alert Rule",
+        "tags": [
+          "AlertApi"
+        ]
+      }
+    },
+    "/management/alerts/{id}": {
+      "delete": {
+        "description": "Requires retryagain.manage.",
+        "operationId": "DeleteAlertRule",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "DeleteAlertRule 204 response"
+          },
+          "401": {
+            "description": "Missing or invalid bearer token"
+          },
+          "403": {
+            "description": "Insufficient permissions or service mismatch"
+          },
+          "404": {
+            "description": "AlertRuleNotFound 404 response"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StorageFailureErrorPayload"
+                }
+              }
+            },
+            "description": "StorageFailure 500 response"
+          }
+        },
+        "summary": "Delete Alert Rule",
+        "tags": [
+          "AlertApi"
+        ]
+      },
+      "get": {
+        "description": "Requires retryagain.manage.",
+        "operationId": "GetAlertRule",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GetAlertRuleResponseContent"
+                }
+              }
+            },
+            "description": "GetAlertRule 200 response"
+          },
+          "401": {
+            "description": "Missing or invalid bearer token"
+          },
+          "403": {
+            "description": "Insufficient permissions or service mismatch"
+          },
+          "404": {
+            "description": "AlertRuleNotFound 404 response"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StorageFailureErrorPayload"
+                }
+              }
+            },
+            "description": "StorageFailure 500 response"
+          }
+        },
+        "summary": "Get Alert Rule",
+        "tags": [
+          "AlertApi"
+        ]
+      },
+      "put": {
+        "description": "Requires retryagain.manage. Send Content-Type: application/json; version=1.0 even for an empty body.",
+        "operationId": "UpdateAlertRule",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json; version=1.0": {
+              "schema": {
+                "$ref": "#/components/schemas/AlertDefinition"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UpdateAlertRuleResponseContent"
+                }
+              }
+            },
+            "description": "UpdateAlertRule 200 response"
+          },
+          "400": {
+            "description": "InvalidAlertRule 400 response"
+          },
+          "401": {
+            "description": "Missing or invalid bearer token"
+          },
+          "403": {
+            "description": "Insufficient permissions or service mismatch"
+          },
+          "404": {
+            "description": "404 Response"
+          },
+          "415": {
+            "description": "Unsupported Content-Type or API version"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StorageFailureErrorPayload"
+                }
+              }
+            },
+            "description": "StorageFailure 500 response"
+          }
+        },
+        "summary": "Update Alert Rule",
+        "tags": [
+          "AlertApi"
+        ]
+      }
+    },
+    "/management/api-clients": {
+      "get": {
+        "description": "Requires retryagain.manage and client administration permission.",
+        "operationId": "ListApiClients",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ListApiClientsResponseContent"
+                }
+              }
+            },
+            "description": "ListApiClients 200 response"
+          },
+          "401": {
+            "description": "Missing or invalid bearer token"
+          },
+          "403": {
+            "description": "Insufficient permissions or service mismatch"
+          },
+          "503": {
+            "description": "ProviderUnavailable 503 response"
+          }
+        },
+        "summary": "List Api Clients",
+        "tags": [
+          "ApiClients"
+        ]
+      },
+      "post": {
+        "description": "Requires retryagain.manage and client administration permission. Send Content-Type: application/json; version=1.0 even for an empty body.",
+        "operationId": "RegisterApiClient",
+        "requestBody": {
+          "content": {
+            "application/json; version=1.0": {
+              "schema": {
+                "$ref": "#/components/schemas/ClientRegistration"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RegisterApiClientResponseContent"
+                }
+              }
+            },
+            "description": "RegisterApiClient 201 response"
+          },
+          "400": {
+            "description": "InvalidClient 400 response"
+          },
+          "401": {
+            "description": "Missing or invalid bearer token"
+          },
+          "403": {
+            "description": "Insufficient permissions or service mismatch"
+          },
+          "409": {
+            "description": "ClientConflict 409 response"
+          },
+          "415": {
+            "description": "Unsupported Content-Type or API version"
+          },
+          "503": {
+            "description": "ProviderUnavailable 503 response"
+          }
+        },
+        "summary": "Register Api Client",
+        "tags": [
+          "ApiClients"
+        ]
+      }
+    },
+    "/management/api-clients/{clientId}": {
+      "post": {
+        "description": "Requires retryagain.manage and client administration permission. Send Content-Type: application/json; version=1.0 even for an empty body.",
+        "operationId": "ChangeApiClient",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "clientId",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json; version=1.0": {
+              "schema": {
+                "$ref": "#/components/schemas/ClientChange"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChangeApiClientResponseContent"
+                }
+              }
+            },
+            "description": "ChangeApiClient 200 response"
+          },
+          "400": {
+            "description": "InvalidClient 400 response"
+          },
+          "401": {
+            "description": "Missing or invalid bearer token"
+          },
+          "403": {
+            "description": "Insufficient permissions or service mismatch"
+          },
+          "404": {
+            "description": "ClientMissing 404 response"
+          },
+          "409": {
+            "description": "ClientConflict 409 response"
+          },
+          "415": {
+            "description": "Unsupported Content-Type or API version"
+          },
+          "503": {
+            "description": "ProviderUnavailable 503 response"
+          }
+        },
+        "summary": "Change Api Client",
+        "tags": [
+          "ApiClients"
+        ]
+      }
+    },
+    "/management/archives": {
+      "get": {
+        "description": "Requires retryagain.manage.",
+        "operationId": "GetArchive",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GetArchiveResponseContent"
+                }
+              }
+            },
+            "description": "GetArchive 200 response"
+          },
+          "401": {
+            "description": "Missing or invalid bearer token"
+          },
+          "403": {
+            "description": "Insufficient permissions or service mismatch"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StorageFailureErrorPayload"
+                }
+              }
+            },
+            "description": "StorageFailure 500 response"
+          }
+        },
+        "summary": "Get Archive",
+        "tags": [
+          "ArchiveApi"
+        ]
+      }
+    },
+    "/management/archives/preview": {
+      "get": {
+        "description": "Requires retryagain.manage.",
+        "operationId": "PreviewArchive",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "ageDays",
+            "required": true,
+            "schema": {
+              "format": "int32",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PreviewArchiveResponseContent"
+                }
+              }
+            },
+            "description": "PreviewArchive 200 response"
+          },
+          "400": {
+            "description": "InvalidArchiveRequest 400 response"
+          },
+          "401": {
+            "description": "Missing or invalid bearer token"
+          },
+          "403": {
+            "description": "Insufficient permissions or service mismatch"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StorageFailureErrorPayload"
+                }
+              }
+            },
+            "description": "StorageFailure 500 response"
+          }
+        },
+        "summary": "Preview Archive",
+        "tags": [
+          "ArchiveApi"
+        ]
+      }
+    },
+    "/management/archives/runs": {
+      "post": {
+        "description": "Requires retryagain.manage. Send Content-Type: application/json; version=1.0 even for an empty body.",
+        "operationId": "StartArchive",
+        "requestBody": {
+          "content": {
+            "application/json; version=1.0": {
+              "schema": {
+                "$ref": "#/components/schemas/StartArchiveRequestContent"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StartArchiveResponseContent"
+                }
+              }
+            },
+            "description": "StartArchive 202 response"
+          },
+          "400": {
+            "description": "InvalidArchiveRequest 400 response"
+          },
+          "401": {
+            "description": "Missing or invalid bearer token"
+          },
+          "403": {
+            "description": "Insufficient permissions or service mismatch"
+          },
+          "409": {
+            "description": "ArchiveBusy 409 response"
+          },
+          "415": {
+            "description": "Unsupported Content-Type or API version"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StorageFailureErrorPayload"
+                }
+              }
+            },
+            "description": "StorageFailure 500 response"
+          }
+        },
+        "summary": "Start Archive",
+        "tags": [
+          "ArchiveApi"
+        ]
+      }
+    },
+    "/management/archives/schedule": {
+      "delete": {
+        "description": "Requires retryagain.manage.",
+        "operationId": "DisableArchiveSchedule",
+        "responses": {
+          "204": {
+            "description": "DisableArchiveSchedule 204 response"
+          },
+          "401": {
+            "description": "Missing or invalid bearer token"
+          },
+          "403": {
+            "description": "Insufficient permissions or service mismatch"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StorageFailureErrorPayload"
+                }
+              }
+            },
+            "description": "StorageFailure 500 response"
+          }
+        },
+        "summary": "Disable Archive Schedule",
+        "tags": [
+          "ArchiveApi"
+        ]
+      },
+      "put": {
+        "description": "Requires retryagain.manage. Send Content-Type: application/json; version=1.0 even for an empty body.",
+        "operationId": "SetArchiveSchedule",
+        "requestBody": {
+          "content": {
+            "application/json; version=1.0": {
+              "schema": {
+                "$ref": "#/components/schemas/SetArchiveScheduleRequestContent"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SetArchiveScheduleResponseContent"
+                }
+              }
+            },
+            "description": "SetArchiveSchedule 200 response"
+          },
+          "400": {
+            "description": "InvalidArchiveRequest 400 response"
+          },
+          "401": {
+            "description": "Missing or invalid bearer token"
+          },
+          "403": {
+            "description": "Insufficient permissions or service mismatch"
+          },
+          "415": {
+            "description": "Unsupported Content-Type or API version"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StorageFailureErrorPayload"
+                }
+              }
+            },
+            "description": "StorageFailure 500 response"
+          }
+        },
+        "summary": "Set Archive Schedule",
+        "tags": [
+          "ArchiveApi"
+        ]
+      }
+    },
+    "/management/bulk-retries": {
+      "get": {
+        "description": "Requires retryagain.manage.",
+        "operationId": "ListBulkOperations",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "offset",
+            "schema": {
+              "format": "int32",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ListBulkOperationsResponseContent"
+                }
+              }
+            },
+            "description": "ListBulkOperations 200 response"
+          },
+          "400": {
+            "description": "InvalidRecoveryRequest 400 response"
+          },
+          "401": {
+            "description": "Missing or invalid bearer token"
+          },
+          "403": {
+            "description": "Insufficient permissions or service mismatch"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StorageFailureErrorPayload"
+                }
+              }
+            },
+            "description": "StorageFailure 500 response"
+          }
+        },
+        "summary": "List Bulk Operations",
+        "tags": [
+          "RecoveryApi"
+        ]
+      }
+    },
+    "/management/bulk-retries/preview": {
+      "post": {
+        "description": "Requires retryagain.manage. Send Content-Type: application/json; version=1.0 even for an empty body.",
+        "operationId": "PreviewBulkRetry",
+        "requestBody": {
+          "content": {
+            "application/json; version=1.0": {
+              "schema": {
+                "$ref": "#/components/schemas/PreviewBulkRetryRequestContent"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PreviewBulkRetryResponseContent"
+                }
+              }
+            },
+            "description": "PreviewBulkRetry 200 response"
+          },
+          "400": {
+            "description": "InvalidRecoveryRequest 400 response"
+          },
+          "401": {
+            "description": "Missing or invalid bearer token"
+          },
+          "403": {
+            "description": "Insufficient permissions or service mismatch"
+          },
+          "415": {
+            "description": "Unsupported Content-Type or API version"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StorageFailureErrorPayload"
+                }
+              }
+            },
+            "description": "StorageFailure 500 response"
+          }
+        },
+        "summary": "Preview Bulk Retry",
+        "tags": [
+          "RecoveryApi"
+        ]
+      }
+    },
+    "/management/bulk-retries/{operationId}": {
+      "get": {
+        "description": "Requires retryagain.manage.",
+        "operationId": "GetBulkOperation",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "operationId",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "offset",
+            "schema": {
+              "format": "int32",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GetBulkOperationResponseContent"
+                }
+              }
+            },
+            "description": "GetBulkOperation 200 response"
+          },
+          "400": {
+            "description": "InvalidRecoveryRequest 400 response"
+          },
+          "401": {
+            "description": "Missing or invalid bearer token"
+          },
+          "403": {
+            "description": "Insufficient permissions or service mismatch"
+          },
+          "404": {
+            "description": "RecoveryNotFound 404 response"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StorageFailureErrorPayload"
+                }
+              }
+            },
+            "description": "StorageFailure 500 response"
+          }
+        },
+        "summary": "Get Bulk Operation",
+        "tags": [
+          "RecoveryApi"
+        ]
+      }
+    },
+    "/management/bulk-retries/{operationId}/control": {
+      "post": {
+        "description": "Requires retryagain.manage. Send Content-Type: application/json; version=1.0 even for an empty body.",
+        "operationId": "ControlBulkOperation",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "operationId",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json; version=1.0": {
+              "schema": {
+                "$ref": "#/components/schemas/ControlBulkOperationRequestContent"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ControlBulkOperationResponseContent"
+                }
+              }
+            },
+            "description": "ControlBulkOperation 200 response"
+          },
+          "400": {
+            "description": "InvalidRecoveryRequest 400 response"
+          },
+          "401": {
+            "description": "Missing or invalid bearer token"
+          },
+          "403": {
+            "description": "Insufficient permissions or service mismatch"
+          },
+          "404": {
+            "description": "RecoveryNotFound 404 response"
+          },
+          "409": {
+            "description": "RecoveryConflict 409 response"
+          },
+          "415": {
+            "description": "Unsupported Content-Type or API version"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StorageFailureErrorPayload"
+                }
+              }
+            },
+            "description": "StorageFailure 500 response"
+          }
+        },
+        "summary": "Control Bulk Operation",
+        "tags": [
+          "RecoveryApi"
+        ]
+      }
+    },
+    "/management/bulk-retries/{previewId}/confirm": {
+      "post": {
+        "description": "Requires retryagain.manage. Send Content-Type: application/json; version=1.0 even for an empty body.",
+        "operationId": "ConfirmBulkRetry",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "previewId",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json; version=1.0": {
+              "schema": {
+                "$ref": "#/components/schemas/ConfirmBulkRetryRequestContent"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConfirmBulkRetryResponseContent"
+                }
+              }
+            },
+            "description": "ConfirmBulkRetry 202 response"
+          },
+          "400": {
+            "description": "InvalidRecoveryRequest 400 response"
+          },
+          "401": {
+            "description": "Missing or invalid bearer token"
+          },
+          "403": {
+            "description": "Insufficient permissions or service mismatch"
+          },
+          "404": {
+            "description": "RecoveryNotFound 404 response"
+          },
+          "409": {
+            "description": "RecoveryConflict 409 response"
+          },
+          "415": {
+            "description": "Unsupported Content-Type or API version"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StorageFailureErrorPayload"
+                }
+              }
+            },
+            "description": "StorageFailure 500 response"
+          }
+        },
+        "summary": "Confirm Bulk Retry",
+        "tags": [
+          "RecoveryApi"
+        ]
+      }
+    },
+    "/management/callback-credentials": {
+      "get": {
+        "description": "Requires retryagain.manage.",
+        "operationId": "ListCallbackCredentials",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ListCallbackCredentialsResponseContent"
+                }
+              }
+            },
+            "description": "ListCallbackCredentials 200 response"
+          },
+          "401": {
+            "description": "Missing or invalid bearer token"
+          },
+          "403": {
+            "description": "Insufficient permissions or service mismatch"
+          }
+        },
+        "summary": "List Callback Credentials",
+        "tags": [
+          "CallbackApi"
+        ]
+      }
+    },
+    "/management/callbacks": {
+      "get": {
+        "description": "Requires retryagain.manage.",
+        "operationId": "ListCallbacks",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ListCallbacksResponseContent"
+                }
+              }
+            },
+            "description": "ListCallbacks 200 response"
+          },
+          "401": {
+            "description": "Missing or invalid bearer token"
+          },
+          "403": {
+            "description": "Insufficient permissions or service mismatch"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StorageFailureErrorPayload"
+                }
+              }
+            },
+            "description": "StorageFailure 500 response"
+          }
+        },
+        "summary": "List Callbacks",
+        "tags": [
+          "CallbackApi"
+        ]
+      },
+      "post": {
+        "description": "Requires retryagain.manage. Send Content-Type: application/json; version=1.0 even for an empty body.",
+        "operationId": "CreateCallback",
+        "requestBody": {
+          "content": {
+            "application/json; version=1.0": {
+              "example": {
+                "endpoint": {
+                  "noop": {}
+                },
+                "name": "InvoiceCallback"
+              },
+              "schema": {
+                "$ref": "#/components/schemas/CallbackDefinition"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CreateCallbackResponseContent"
+                }
+              }
+            },
+            "description": "CreateCallback 201 response"
+          },
+          "400": {
+            "description": "InvalidConfiguration 400 response"
+          },
+          "401": {
+            "description": "Missing or invalid bearer token"
+          },
+          "403": {
+            "description": "Insufficient permissions or service mismatch"
+          },
+          "415": {
+            "description": "Unsupported Content-Type or API version"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StorageFailureErrorPayload"
+                }
+              }
+            },
+            "description": "StorageFailure 500 response"
+          }
+        },
+        "summary": "Create Callback",
+        "tags": [
+          "CallbackApi"
+        ]
+      }
+    },
+    "/management/callbacks/{id}": {
+      "delete": {
+        "description": "Requires retryagain.manage.",
+        "operationId": "DeleteCallback",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "DeleteCallback 204 response"
+          },
+          "401": {
+            "description": "Missing or invalid bearer token"
+          },
+          "403": {
+            "description": "Insufficient permissions or service mismatch"
+          },
+          "404": {
+            "description": "CallbackNotFound 404 response"
+          },
+          "409": {
+            "description": "CallbackConflict 409 response"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StorageFailureErrorPayload"
+                }
+              }
+            },
+            "description": "StorageFailure 500 response"
+          }
+        },
+        "summary": "Delete Callback",
+        "tags": [
+          "CallbackApi"
+        ]
+      },
+      "get": {
+        "description": "Requires retryagain.manage.",
+        "operationId": "GetCallback",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GetCallbackResponseContent"
+                }
+              }
+            },
+            "description": "GetCallback 200 response"
+          },
+          "401": {
+            "description": "Missing or invalid bearer token"
+          },
+          "403": {
+            "description": "Insufficient permissions or service mismatch"
+          },
+          "404": {
+            "description": "CallbackNotFound 404 response"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StorageFailureErrorPayload"
+                }
+              }
+            },
+            "description": "StorageFailure 500 response"
+          }
+        },
+        "summary": "Get Callback",
+        "tags": [
+          "CallbackApi"
+        ]
+      },
+      "put": {
+        "description": "Requires retryagain.manage. Send Content-Type: application/json; version=1.0 even for an empty body.",
+        "operationId": "UpdateCallback",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json; version=1.0": {
+              "example": {
+                "endpoint": {
+                  "noop": {}
+                },
+                "name": "InvoiceCallback"
+              },
+              "schema": {
+                "$ref": "#/components/schemas/CallbackDefinition"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UpdateCallbackResponseContent"
+                }
+              }
+            },
+            "description": "UpdateCallback 200 response"
+          },
+          "400": {
+            "description": "InvalidConfiguration 400 response"
+          },
+          "401": {
+            "description": "Missing or invalid bearer token"
+          },
+          "403": {
+            "description": "Insufficient permissions or service mismatch"
+          },
+          "404": {
+            "description": "CallbackNotFound 404 response"
+          },
+          "415": {
+            "description": "Unsupported Content-Type or API version"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StorageFailureErrorPayload"
+                }
+              }
+            },
+            "description": "StorageFailure 500 response"
+          }
+        },
+        "summary": "Update Callback",
+        "tags": [
+          "CallbackApi"
+        ]
+      }
+    },
+    "/management/callbacks/{id}/history": {
+      "get": {
+        "description": "Requires retryagain.manage.",
+        "operationId": "CallbackHistory",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CallbackHistoryResponseContent"
+                }
+              }
+            },
+            "description": "CallbackHistory 200 response"
+          },
+          "401": {
+            "description": "Missing or invalid bearer token"
+          },
+          "403": {
+            "description": "Insufficient permissions or service mismatch"
+          }
+        },
+        "summary": "Callback History",
+        "tags": [
+          "DirectoryApi"
+        ]
+      }
+    },
+    "/management/callbacks/{id}/test": {
+      "post": {
+        "description": "Requires retryagain.manage. Send Content-Type: application/json; version=1.0 even for an empty body.",
+        "operationId": "TestCallbackConnection",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TestCallbackConnectionResponseContent"
+                }
+              }
+            },
+            "description": "TestCallbackConnection 200 response"
+          },
+          "401": {
+            "description": "Missing or invalid bearer token"
+          },
+          "403": {
+            "description": "Insufficient permissions or service mismatch"
+          },
+          "404": {
+            "description": "CallbackNotFound 404 response"
+          },
+          "415": {
+            "description": "Unsupported Content-Type or API version"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StorageFailureErrorPayload"
+                }
+              }
+            },
+            "description": "StorageFailure 500 response"
+          }
+        },
+        "summary": "Test Callback Connection",
+        "tags": [
+          "CallbackApi"
+        ]
+      }
+    },
+    "/management/dashboard": {
+      "get": {
+        "description": "Requires retryagain.manage.",
+        "operationId": "GetDashboard",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "service",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "group",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "search",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "state",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "failureCode",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "dateField",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "fromTime",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "toTime",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "minAttempts",
+            "schema": {
+              "format": "int32",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "maxAttempts",
+            "schema": {
+              "format": "int32",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "offset",
+            "schema": {
+              "format": "int32",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GetDashboardResponseContent"
+                }
+              }
+            },
+            "description": "GetDashboard 200 response"
+          },
+          "400": {
+            "description": "InvalidRecoveryRequest 400 response"
+          },
+          "401": {
+            "description": "Missing or invalid bearer token"
+          },
+          "403": {
+            "description": "Insufficient permissions or service mismatch"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StorageFailureErrorPayload"
+                }
+              }
+            },
+            "description": "StorageFailure 500 response"
+          }
+        },
+        "summary": "Get Dashboard",
+        "tags": [
+          "RecoveryApi"
+        ]
+      }
+    },
+    "/management/dead-letters": {
+      "get": {
+        "description": "Requires retryagain.manage.",
+        "operationId": "ListDeadLetters",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "offset",
+            "schema": {
+              "format": "int32",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ListDeadLettersResponseContent"
+                }
+              }
+            },
+            "description": "ListDeadLetters 200 response"
+          },
+          "400": {
+            "description": "InvalidRecoveryRequest 400 response"
+          },
+          "401": {
+            "description": "Missing or invalid bearer token"
+          },
+          "403": {
+            "description": "Insufficient permissions or service mismatch"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StorageFailureErrorPayload"
+                }
+              }
+            },
+            "description": "StorageFailure 500 response"
+          }
+        },
+        "summary": "List Dead Letters",
+        "tags": [
+          "RecoveryApi"
+        ]
+      }
+    },
+    "/management/dead-letters/{letterId}/redrive": {
+      "post": {
+        "description": "Requires retryagain.manage. Send Content-Type: application/json; version=1.0 even for an empty body.",
+        "operationId": "RedriveDeadLetter",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "letterId",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json; version=1.0": {
+              "schema": {
+                "$ref": "#/components/schemas/RedriveDeadLetterRequestContent"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "description": "RedriveDeadLetter 202 response"
+          },
+          "400": {
+            "description": "InvalidRecoveryRequest 400 response"
+          },
+          "401": {
+            "description": "Missing or invalid bearer token"
+          },
+          "403": {
+            "description": "Insufficient permissions or service mismatch"
+          },
+          "404": {
+            "description": "RecoveryNotFound 404 response"
+          },
+          "409": {
+            "description": "RecoveryConflict 409 response"
+          },
+          "415": {
+            "description": "Unsupported Content-Type or API version"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StorageFailureErrorPayload"
+                }
+              }
+            },
+            "description": "StorageFailure 500 response"
+          }
+        },
+        "summary": "Redrive Dead Letter",
+        "tags": [
+          "RecoveryApi"
+        ]
+      }
+    },
+    "/management/me": {
+      "get": {
+        "description": "Requires retryagain.manage.",
+        "operationId": "CurrentPermissions",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CurrentPermissionsResponseContent"
+                }
+              }
+            },
+            "description": "CurrentPermissions 200 response"
+          },
+          "401": {
+            "description": "Missing or invalid bearer token"
+          },
+          "403": {
+            "description": "Insufficient permissions or service mismatch"
+          }
+        },
+        "summary": "Current Permissions",
+        "tags": [
+          "DirectoryApi"
+        ]
+      }
+    },
+    "/management/metrics": {
+      "get": {
+        "description": "Requires retryagain.manage.",
+        "operationId": "GetOperationalMetrics",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GetOperationalMetricsResponseContent"
+                }
+              }
+            },
+            "description": "GetOperationalMetrics 200 response"
+          },
+          "401": {
+            "description": "Missing or invalid bearer token"
+          },
+          "403": {
+            "description": "Insufficient permissions or service mismatch"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StorageFailureErrorPayload"
+                }
+              }
+            },
+            "description": "StorageFailure 500 response"
+          }
+        },
+        "summary": "Get Operational Metrics",
+        "tags": [
+          "RecoveryApi"
+        ]
+      }
+    },
+    "/management/policies": {
+      "get": {
+        "description": "Requires retryagain.manage.",
+        "operationId": "ListPolicies",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ListPoliciesResponseContent"
+                }
+              }
+            },
+            "description": "ListPolicies 200 response"
+          },
+          "401": {
+            "description": "Missing or invalid bearer token"
+          },
+          "403": {
+            "description": "Insufficient permissions or service mismatch"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StorageFailureErrorPayload"
+                }
+              }
+            },
+            "description": "StorageFailure 500 response"
+          }
+        },
+        "summary": "List Policies",
+        "tags": [
+          "PolicyApi"
+        ]
+      },
+      "post": {
+        "description": "Requires retryagain.manage. Send Content-Type: application/json; version=1.0 even for an empty body.",
+        "operationId": "CreatePolicy",
+        "requestBody": {
+          "content": {
+            "application/json; version=1.0": {
+              "example": {
+                "callbackId": "d26bd635-3bf8-477c-a90b-c8729b1e596a",
+                "retryCount": 3,
+                "retryInterval": {
+                  "fixed": {
+                    "intervalSeconds": 60
+                  }
+                },
+                "transactionGroupName": "InvoiceDemo",
+                "transactionServiceName": "BillingService"
+              },
+              "schema": {
+                "$ref": "#/components/schemas/PolicyDefinition"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CreatePolicyResponseContent"
+                }
+              }
+            },
+            "description": "CreatePolicy 201 response"
+          },
+          "400": {
+            "description": "InvalidConfiguration 400 response"
+          },
+          "401": {
+            "description": "Missing or invalid bearer token"
+          },
+          "403": {
+            "description": "Insufficient permissions or service mismatch"
+          },
+          "404": {
+            "description": "CallbackNotFound 404 response"
+          },
+          "409": {
+            "description": "PolicyConflict 409 response"
+          },
+          "415": {
+            "description": "Unsupported Content-Type or API version"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StorageFailureErrorPayload"
+                }
+              }
+            },
+            "description": "StorageFailure 500 response"
+          }
+        },
+        "summary": "Create Policy",
+        "tags": [
+          "PolicyApi"
+        ]
+      }
+    },
+    "/management/recovery/{serviceName}/{groupName}/audit": {
+      "get": {
+        "description": "Requires retryagain.manage.",
+        "operationId": "GetRecoveryAudit",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "serviceName",
+            "required": true,
+            "schema": {
+              "minLength": 1,
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "groupName",
+            "required": true,
+            "schema": {
+              "minLength": 1,
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GetRecoveryAuditResponseContent"
+                }
+              }
+            },
+            "description": "GetRecoveryAudit 200 response"
+          },
+          "400": {
+            "description": "InvalidRecoveryRequest 400 response"
+          },
+          "401": {
+            "description": "Missing or invalid bearer token"
+          },
+          "403": {
+            "description": "Insufficient permissions or service mismatch"
+          },
+          "404": {
+            "description": "RecoveryNotFound 404 response"
+          },
+          "409": {
+            "description": "RecoveryConflict 409 response"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StorageFailureErrorPayload"
+                }
+              }
+            },
+            "description": "StorageFailure 500 response"
+          }
+        },
+        "summary": "Get Recovery Audit",
+        "tags": [
+          "RecoveryApi"
+        ]
+      }
+    },
+    "/management/recovery/{serviceName}/{groupName}/pause": {
+      "post": {
+        "description": "Requires retryagain.manage. Send Content-Type: application/json; version=1.0 even for an empty body.",
+        "operationId": "PauseGroup",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "serviceName",
+            "required": true,
+            "schema": {
+              "minLength": 1,
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "groupName",
+            "required": true,
+            "schema": {
+              "minLength": 1,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json; version=1.0": {
+              "schema": {
+                "$ref": "#/components/schemas/PauseGroupRequestContent"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "PauseGroup 204 response"
+          },
+          "400": {
+            "description": "InvalidRecoveryRequest 400 response"
+          },
+          "401": {
+            "description": "Missing or invalid bearer token"
+          },
+          "403": {
+            "description": "Insufficient permissions or service mismatch"
+          },
+          "404": {
+            "description": "RecoveryNotFound 404 response"
+          },
+          "409": {
+            "description": "RecoveryConflict 409 response"
+          },
+          "415": {
+            "description": "Unsupported Content-Type or API version"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StorageFailureErrorPayload"
+                }
+              }
+            },
+            "description": "StorageFailure 500 response"
+          }
+        },
+        "summary": "Pause Group",
+        "tags": [
+          "RecoveryApi"
+        ]
+      }
+    },
+    "/management/recovery/{serviceName}/{groupName}/resume": {
+      "post": {
+        "description": "Requires retryagain.manage. Send Content-Type: application/json; version=1.0 even for an empty body.",
+        "operationId": "ResumeGroup",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "serviceName",
+            "required": true,
+            "schema": {
+              "minLength": 1,
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "groupName",
+            "required": true,
+            "schema": {
+              "minLength": 1,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json; version=1.0": {
+              "schema": {
+                "$ref": "#/components/schemas/ResumeGroupRequestContent"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "ResumeGroup 204 response"
+          },
+          "400": {
+            "description": "InvalidRecoveryRequest 400 response"
+          },
+          "401": {
+            "description": "Missing or invalid bearer token"
+          },
+          "403": {
+            "description": "Insufficient permissions or service mismatch"
+          },
+          "404": {
+            "description": "RecoveryNotFound 404 response"
+          },
+          "409": {
+            "description": "RecoveryConflict 409 response"
+          },
+          "415": {
+            "description": "Unsupported Content-Type or API version"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StorageFailureErrorPayload"
+                }
+              }
+            },
+            "description": "StorageFailure 500 response"
+          }
+        },
+        "summary": "Resume Group",
+        "tags": [
+          "RecoveryApi"
+        ]
+      }
+    },
+    "/management/recovery/{serviceName}/{groupName}/transactions": {
+      "get": {
+        "description": "Requires retryagain.manage.",
+        "operationId": "SearchRecovery",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "serviceName",
+            "required": true,
+            "schema": {
+              "minLength": 1,
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "groupName",
+            "required": true,
+            "schema": {
+              "minLength": 1,
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "correlationId",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SearchRecoveryResponseContent"
+                }
+              }
+            },
+            "description": "SearchRecovery 200 response"
+          },
+          "400": {
+            "description": "InvalidRecoveryRequest 400 response"
+          },
+          "401": {
+            "description": "Missing or invalid bearer token"
+          },
+          "403": {
+            "description": "Insufficient permissions or service mismatch"
+          },
+          "404": {
+            "description": "RecoveryNotFound 404 response"
+          },
+          "409": {
+            "description": "RecoveryConflict 409 response"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StorageFailureErrorPayload"
+                }
+              }
+            },
+            "description": "StorageFailure 500 response"
+          }
+        },
+        "summary": "Search Recovery",
+        "tags": [
+          "RecoveryApi"
+        ]
+      }
+    },
+    "/management/recovery/{serviceName}/{groupName}/transactions/{id}": {
+      "get": {
+        "description": "Requires retryagain.manage.",
+        "operationId": "GetRecovery",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "serviceName",
+            "required": true,
+            "schema": {
+              "minLength": 1,
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "groupName",
+            "required": true,
+            "schema": {
+              "minLength": 1,
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "includePayload",
+            "schema": {
+              "type": "boolean"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GetRecoveryResponseContent"
+                }
+              }
+            },
+            "description": "GetRecovery 200 response"
+          },
+          "400": {
+            "description": "InvalidRecoveryRequest 400 response"
+          },
+          "401": {
+            "description": "Missing or invalid bearer token"
+          },
+          "403": {
+            "description": "Insufficient permissions or service mismatch"
+          },
+          "404": {
+            "description": "RecoveryNotFound 404 response"
+          },
+          "409": {
+            "description": "RecoveryConflict 409 response"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StorageFailureErrorPayload"
+                }
+              }
+            },
+            "description": "StorageFailure 500 response"
+          }
+        },
+        "summary": "Get Recovery",
+        "tags": [
+          "RecoveryApi"
+        ]
+      }
+    },
+    "/management/recovery/{serviceName}/{groupName}/transactions/{id}/override-expiry": {
+      "post": {
+        "description": "Requires retryagain.manage. Send Content-Type: application/json; version=1.0 even for an empty body.",
+        "operationId": "OverrideExpiryTransaction",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "serviceName",
+            "required": true,
+            "schema": {
+              "minLength": 1,
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "groupName",
+            "required": true,
+            "schema": {
+              "minLength": 1,
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json; version=1.0": {
+              "schema": {
+                "$ref": "#/components/schemas/OverrideExpiryTransactionRequestContent"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "description": "OverrideExpiryTransaction 202 response"
+          },
+          "400": {
+            "description": "InvalidRecoveryRequest 400 response"
+          },
+          "401": {
+            "description": "Missing or invalid bearer token"
+          },
+          "403": {
+            "description": "Insufficient permissions or service mismatch"
+          },
+          "404": {
+            "description": "RecoveryNotFound 404 response"
+          },
+          "409": {
+            "description": "RecoveryConflict 409 response"
+          },
+          "415": {
+            "description": "Unsupported Content-Type or API version"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StorageFailureErrorPayload"
+                }
+              }
+            },
+            "description": "StorageFailure 500 response"
+          }
+        },
+        "summary": "Override Expiry Transaction",
+        "tags": [
+          "RecoveryApi"
+        ]
+      }
+    },
+    "/management/recovery/{serviceName}/{groupName}/transactions/{id}/quarantine": {
+      "post": {
+        "description": "Requires retryagain.manage. Send Content-Type: application/json; version=1.0 even for an empty body.",
+        "operationId": "QuarantineTransaction",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "serviceName",
+            "required": true,
+            "schema": {
+              "minLength": 1,
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "groupName",
+            "required": true,
+            "schema": {
+              "minLength": 1,
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json; version=1.0": {
+              "schema": {
+                "$ref": "#/components/schemas/QuarantineTransactionRequestContent"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "description": "QuarantineTransaction 202 response"
+          },
+          "400": {
+            "description": "InvalidRecoveryRequest 400 response"
+          },
+          "401": {
+            "description": "Missing or invalid bearer token"
+          },
+          "403": {
+            "description": "Insufficient permissions or service mismatch"
+          },
+          "404": {
+            "description": "RecoveryNotFound 404 response"
+          },
+          "409": {
+            "description": "RecoveryConflict 409 response"
+          },
+          "415": {
+            "description": "Unsupported Content-Type or API version"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StorageFailureErrorPayload"
+                }
+              }
+            },
+            "description": "StorageFailure 500 response"
+          }
+        },
+        "summary": "Quarantine Transaction",
+        "tags": [
+          "RecoveryApi"
+        ]
+      }
+    },
+    "/management/recovery/{serviceName}/{groupName}/transactions/{id}/release": {
+      "post": {
+        "description": "Requires retryagain.manage. Send Content-Type: application/json; version=1.0 even for an empty body.",
+        "operationId": "ReleaseTransaction",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "serviceName",
+            "required": true,
+            "schema": {
+              "minLength": 1,
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "groupName",
+            "required": true,
+            "schema": {
+              "minLength": 1,
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json; version=1.0": {
+              "schema": {
+                "$ref": "#/components/schemas/ReleaseTransactionRequestContent"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "description": "ReleaseTransaction 202 response"
+          },
+          "400": {
+            "description": "InvalidRecoveryRequest 400 response"
+          },
+          "401": {
+            "description": "Missing or invalid bearer token"
+          },
+          "403": {
+            "description": "Insufficient permissions or service mismatch"
+          },
+          "404": {
+            "description": "RecoveryNotFound 404 response"
+          },
+          "409": {
+            "description": "RecoveryConflict 409 response"
+          },
+          "415": {
+            "description": "Unsupported Content-Type or API version"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StorageFailureErrorPayload"
+                }
+              }
+            },
+            "description": "StorageFailure 500 response"
+          }
+        },
+        "summary": "Release Transaction",
+        "tags": [
+          "RecoveryApi"
+        ]
+      }
+    },
+    "/management/recovery/{serviceName}/{groupName}/transactions/{id}/replay": {
+      "post": {
+        "description": "Requires retryagain.manage. Send Content-Type: application/json; version=1.0 even for an empty body.",
+        "operationId": "ReplayTransaction",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "serviceName",
+            "required": true,
+            "schema": {
+              "minLength": 1,
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "groupName",
+            "required": true,
+            "schema": {
+              "minLength": 1,
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json; version=1.0": {
+              "schema": {
+                "$ref": "#/components/schemas/ReplayTransactionRequestContent"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "description": "ReplayTransaction 202 response"
+          },
+          "400": {
+            "description": "InvalidRecoveryRequest 400 response"
+          },
+          "401": {
+            "description": "Missing or invalid bearer token"
+          },
+          "403": {
+            "description": "Insufficient permissions or service mismatch"
+          },
+          "404": {
+            "description": "RecoveryNotFound 404 response"
+          },
+          "409": {
+            "description": "RecoveryConflict 409 response"
+          },
+          "415": {
+            "description": "Unsupported Content-Type or API version"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StorageFailureErrorPayload"
+                }
+              }
+            },
+            "description": "StorageFailure 500 response"
+          }
+        },
+        "summary": "Replay Transaction",
+        "tags": [
+          "RecoveryApi"
+        ]
+      }
+    },
+    "/management/reports/recovery": {
+      "get": {
+        "description": "Requires retryagain.manage.",
+        "operationId": "GetRecoveryReport",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "from",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "until",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "service",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "group",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GetRecoveryReportResponseContent"
+                }
+              }
+            },
+            "description": "GetRecoveryReport 200 response"
+          },
+          "400": {
+            "description": "InvalidRecoveryRequest 400 response"
+          },
+          "401": {
+            "description": "Missing or invalid bearer token"
+          },
+          "403": {
+            "description": "Insufficient permissions or service mismatch"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StorageFailureErrorPayload"
+                }
+              }
+            },
+            "description": "StorageFailure 500 response"
+          }
+        },
+        "summary": "Get Recovery Report",
+        "tags": [
+          "RecoveryApi"
+        ]
+      }
+    },
+    "/management/schedulers": {
+      "get": {
+        "description": "Requires retryagain.manage.",
+        "operationId": "ListSchedulers",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ListSchedulersResponseContent"
+                }
+              }
+            },
+            "description": "ListSchedulers 200 response"
+          },
+          "401": {
+            "description": "Missing or invalid bearer token"
+          },
+          "403": {
+            "description": "Insufficient permissions or service mismatch"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StorageFailureErrorPayload"
+                }
+              }
+            },
+            "description": "StorageFailure 500 response"
+          }
+        },
+        "summary": "List Schedulers",
+        "tags": [
+          "SchedulerApi"
+        ]
+      },
+      "post": {
+        "description": "Requires retryagain.manage. Send Content-Type: application/json; version=1.0 even for an empty body.",
+        "operationId": "CreateScheduler",
+        "requestBody": {
+          "content": {
+            "application/json; version=1.0": {
+              "example": {
+                "name": "InvoiceScheduler"
+              },
+              "schema": {
+                "$ref": "#/components/schemas/SchedulerDefinition"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CreateSchedulerResponseContent"
+                }
+              }
+            },
+            "description": "CreateScheduler 201 response"
+          },
+          "400": {
+            "description": "InvalidScheduler 400 response"
+          },
+          "401": {
+            "description": "Missing or invalid bearer token"
+          },
+          "403": {
+            "description": "Insufficient permissions or service mismatch"
+          },
+          "409": {
+            "description": "SchedulerConflict 409 response"
+          },
+          "415": {
+            "description": "Unsupported Content-Type or API version"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StorageFailureErrorPayload"
+                }
+              }
+            },
+            "description": "StorageFailure 500 response"
+          }
+        },
+        "summary": "Create Scheduler",
+        "tags": [
+          "SchedulerApi"
+        ]
+      }
+    },
+    "/management/schedulers/{id}": {
+      "delete": {
+        "description": "Requires retryagain.manage.",
+        "operationId": "DeleteScheduler",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "DeleteScheduler 204 response"
+          },
+          "401": {
+            "description": "Missing or invalid bearer token"
+          },
+          "403": {
+            "description": "Insufficient permissions or service mismatch"
+          },
+          "404": {
+            "description": "SchedulerNotFound 404 response"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StorageFailureErrorPayload"
+                }
+              }
+            },
+            "description": "StorageFailure 500 response"
+          }
+        },
+        "summary": "Delete Scheduler",
+        "tags": [
+          "SchedulerApi"
+        ]
+      },
+      "get": {
+        "description": "Requires retryagain.manage.",
+        "operationId": "GetScheduler",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GetSchedulerResponseContent"
+                }
+              }
+            },
+            "description": "GetScheduler 200 response"
+          },
+          "401": {
+            "description": "Missing or invalid bearer token"
+          },
+          "403": {
+            "description": "Insufficient permissions or service mismatch"
+          },
+          "404": {
+            "description": "SchedulerNotFound 404 response"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StorageFailureErrorPayload"
+                }
+              }
+            },
+            "description": "StorageFailure 500 response"
+          }
+        },
+        "summary": "Get Scheduler",
+        "tags": [
+          "SchedulerApi"
+        ]
+      },
+      "put": {
+        "description": "Requires retryagain.manage. Send Content-Type: application/json; version=1.0 even for an empty body.",
+        "operationId": "UpdateScheduler",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json; version=1.0": {
+              "example": {
+                "name": "InvoiceScheduler"
+              },
+              "schema": {
+                "$ref": "#/components/schemas/SchedulerDefinition"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UpdateSchedulerResponseContent"
+                }
+              }
+            },
+            "description": "UpdateScheduler 200 response"
+          },
+          "400": {
+            "description": "InvalidScheduler 400 response"
+          },
+          "401": {
+            "description": "Missing or invalid bearer token"
+          },
+          "403": {
+            "description": "Insufficient permissions or service mismatch"
+          },
+          "404": {
+            "description": "SchedulerNotFound 404 response"
+          },
+          "409": {
+            "description": "SchedulerConflict 409 response"
+          },
+          "415": {
+            "description": "Unsupported Content-Type or API version"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StorageFailureErrorPayload"
+                }
+              }
+            },
+            "description": "StorageFailure 500 response"
+          }
+        },
+        "summary": "Update Scheduler",
+        "tags": [
+          "SchedulerApi"
+        ]
+      }
+    },
+    "/management/schedulers/{id}/policies": {
+      "put": {
+        "description": "Replace the entire assignment atomically. An empty list detaches all policies.\n\nRequires retryagain.manage. Send Content-Type: application/json; version=1.0 even for an empty body.",
+        "operationId": "SetSchedulerPolicies",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json; version=1.0": {
+              "example": {
+                "policies": [
+                  {
+                    "transactionGroupName": "InvoiceDemo",
+                    "transactionServiceName": "BillingService"
+                  }
+                ]
+              },
+              "schema": {
+                "$ref": "#/components/schemas/SchedulerPolicies"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SetSchedulerPoliciesResponseContent"
+                }
+              }
+            },
+            "description": "SetSchedulerPolicies 200 response"
+          },
+          "400": {
+            "description": "InvalidScheduler 400 response"
+          },
+          "401": {
+            "description": "Missing or invalid bearer token"
+          },
+          "403": {
+            "description": "Insufficient permissions or service mismatch"
+          },
+          "404": {
+            "description": "404 Response"
+          },
+          "409": {
+            "description": "SchedulerConflict 409 response"
+          },
+          "415": {
+            "description": "Unsupported Content-Type or API version"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StorageFailureErrorPayload"
+                }
+              }
+            },
+            "description": "StorageFailure 500 response"
+          }
+        },
+        "summary": "Set Scheduler Policies",
+        "tags": [
+          "SchedulerApi"
+        ]
+      }
+    },
+    "/management/schedulers/{id}/start": {
+      "post": {
+        "description": "Requires retryagain.manage. Send Content-Type: application/json; version=1.0 even for an empty body.",
+        "operationId": "StartScheduler",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "202": {
+            "description": "StartScheduler 202 response"
+          },
+          "401": {
+            "description": "Missing or invalid bearer token"
+          },
+          "403": {
+            "description": "Insufficient permissions or service mismatch"
+          },
+          "404": {
+            "description": "SchedulerNotFound 404 response"
+          },
+          "409": {
+            "description": "SchedulerConflict 409 response"
+          },
+          "415": {
+            "description": "Unsupported Content-Type or API version"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StorageFailureErrorPayload"
+                }
+              }
+            },
+            "description": "StorageFailure 500 response"
+          }
+        },
+        "summary": "Start Scheduler",
+        "tags": [
+          "SchedulerControlApi"
+        ]
+      }
+    },
+    "/management/schedulers/{id}/stop": {
+      "post": {
+        "description": "Requires retryagain.manage. Send Content-Type: application/json; version=1.0 even for an empty body.",
+        "operationId": "StopScheduler",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "202": {
+            "description": "StopScheduler 202 response"
+          },
+          "401": {
+            "description": "Missing or invalid bearer token"
+          },
+          "403": {
+            "description": "Insufficient permissions or service mismatch"
+          },
+          "404": {
+            "description": "SchedulerNotFound 404 response"
+          },
+          "409": {
+            "description": "SchedulerConflict 409 response"
+          },
+          "415": {
+            "description": "Unsupported Content-Type or API version"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StorageFailureErrorPayload"
+                }
+              }
+            },
+            "description": "StorageFailure 500 response"
+          }
+        },
+        "summary": "Stop Scheduler",
+        "tags": [
+          "SchedulerControlApi"
+        ]
+      }
+    },
+    "/management/services/{serviceName}/groups/{groupName}/policy": {
+      "delete": {
+        "description": "Requires retryagain.manage.",
+        "operationId": "DeletePolicy",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "serviceName",
+            "required": true,
+            "schema": {
+              "minLength": 1,
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "groupName",
+            "required": true,
+            "schema": {
+              "minLength": 1,
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "DeletePolicy 204 response"
+          },
+          "401": {
+            "description": "Missing or invalid bearer token"
+          },
+          "403": {
+            "description": "Insufficient permissions or service mismatch"
+          },
+          "404": {
+            "description": "PolicyNotFound 404 response"
+          },
+          "409": {
+            "description": "PolicyConflict 409 response"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StorageFailureErrorPayload"
+                }
+              }
+            },
+            "description": "StorageFailure 500 response"
+          }
+        },
+        "summary": "Delete Policy",
+        "tags": [
+          "PolicyApi"
+        ]
+      },
+      "get": {
+        "description": "Requires retryagain.manage.",
+        "operationId": "GetPolicy",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "serviceName",
+            "required": true,
+            "schema": {
+              "minLength": 1,
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "groupName",
+            "required": true,
+            "schema": {
+              "minLength": 1,
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GetPolicyResponseContent"
+                }
+              }
+            },
+            "description": "GetPolicy 200 response"
+          },
+          "401": {
+            "description": "Missing or invalid bearer token"
+          },
+          "403": {
+            "description": "Insufficient permissions or service mismatch"
+          },
+          "404": {
+            "description": "PolicyNotFound 404 response"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StorageFailureErrorPayload"
+                }
+              }
+            },
+            "description": "StorageFailure 500 response"
+          }
+        },
+        "summary": "Get Policy",
+        "tags": [
+          "PolicyApi"
+        ]
+      },
+      "put": {
+        "description": "Requires retryagain.manage. Send Content-Type: application/json; version=1.0 even for an empty body.",
+        "operationId": "UpdatePolicy",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "serviceName",
+            "required": true,
+            "schema": {
+              "minLength": 1,
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "groupName",
+            "required": true,
+            "schema": {
+              "minLength": 1,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json; version=1.0": {
+              "example": {
+                "callbackId": "d26bd635-3bf8-477c-a90b-c8729b1e596a",
+                "retryCount": 3,
+                "retryInterval": {
+                  "fixed": {
+                    "intervalSeconds": 60
+                  }
+                },
+                "transactionGroupName": "InvoiceDemo",
+                "transactionServiceName": "BillingService"
+              },
+              "schema": {
+                "$ref": "#/components/schemas/PolicyDefinition"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UpdatePolicyResponseContent"
+                }
+              }
+            },
+            "description": "UpdatePolicy 200 response"
+          },
+          "400": {
+            "description": "InvalidConfiguration 400 response"
+          },
+          "401": {
+            "description": "Missing or invalid bearer token"
+          },
+          "403": {
+            "description": "Insufficient permissions or service mismatch"
+          },
+          "404": {
+            "description": "404 Response"
+          },
+          "415": {
+            "description": "Unsupported Content-Type or API version"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StorageFailureErrorPayload"
+                }
+              }
+            },
+            "description": "StorageFailure 500 response"
+          }
+        },
+        "summary": "Update Policy",
+        "tags": [
+          "PolicyApi"
+        ]
+      }
+    },
+    "/management/services/{serviceName}/groups/{groupName}/policy/history": {
+      "get": {
+        "description": "Requires retryagain.manage.",
+        "operationId": "PolicyHistory",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "serviceName",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "groupName",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PolicyHistoryResponseContent"
+                }
+              }
+            },
+            "description": "PolicyHistory 200 response"
+          },
+          "401": {
+            "description": "Missing or invalid bearer token"
+          },
+          "403": {
+            "description": "Insufficient permissions or service mismatch"
+          }
+        },
+        "summary": "Policy History",
+        "tags": [
+          "DirectoryApi"
+        ]
+      }
+    },
+    "/management/users": {
+      "get": {
+        "description": "Requires retryagain.manage and user administration permission.",
+        "operationId": "ListUsers",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ListUsersResponseContent"
+                }
+              }
+            },
+            "description": "ListUsers 200 response"
+          },
+          "401": {
+            "description": "Missing or invalid bearer token"
+          },
+          "403": {
+            "description": "Insufficient permissions or service mismatch"
+          }
+        },
+        "summary": "List Users",
+        "tags": [
+          "DirectoryApi"
+        ]
+      },
+      "put": {
+        "description": "Requires retryagain.manage and user administration permission. Send Content-Type: application/json; version=1.0 even for an empty body.",
+        "operationId": "PutUser",
+        "requestBody": {
+          "content": {
+            "application/json; version=1.0": {
+              "schema": {
+                "$ref": "#/components/schemas/PutUserRequestContent"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PutUserResponseContent"
+                }
+              }
+            },
+            "description": "PutUser 200 response"
+          },
+          "400": {
+            "description": "InvalidMember 400 response"
+          },
+          "401": {
+            "description": "Missing or invalid bearer token"
+          },
+          "403": {
+            "description": "Insufficient permissions or service mismatch"
+          },
+          "415": {
+            "description": "Unsupported Content-Type or API version"
+          }
+        },
+        "summary": "Put User",
+        "tags": [
+          "DirectoryApi"
+        ]
+      }
+    }
+  },
+  "security": [
+    {
+      "smithy.api.httpBearerAuth": []
+    }
+  ],
+  "servers": [
+    {
+      "description": "Local Docker stack",
+      "url": "http://127.0.0.1:8081"
+    }
+  ]
+}

@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>RetryAgain API reference</title>
+  <link rel="stylesheet" href="/swagger-ui.css">
+  <style>
+    body { margin:0; font:16px system-ui; color:#172c40 }
+    nav { display:flex; align-items:center; gap:1.5rem; padding:1rem 4%; background:#13283b; color:white; flex-wrap:wrap }
+    a { color:#a9dfeb; padding:.4rem }
+    a[aria-current] { color:white; border-bottom:2px solid #56d7c5 }
+    nav span { margin-left:auto; font-size:.9rem }
+  </style>
+</head>
+<body>
+<nav><strong>RetryAgain</strong><a href="?api=management">Management</a><a href="?api=receiver">Receiver</a>
+<span>Try it out sends real requests to your local stack</span></nav>
+<main id="reference"></main>
+<script src="/swagger-ui-bundle.js"></script>
+<script>
+  const api = new URLSearchParams(location.search).get("api") === "receiver" ? "receiver" : "management";
+  document.querySelector('a[href="?api=' + api + '"]').setAttribute("aria-current", "page");
+  fetch("/" + api + ".openapi.json").then(r => r.json()).then(spec => {
+    spec.servers = [{url: location.origin, description: "Local demo proxy"}];
+    SwaggerUIBundle({
+      spec, dom_id: "#reference", validatorUrl: null, deepLinking: true, filter: true,
+      persistAuthorization: false, defaultModelsExpandDepth: -1,
+      requestInterceptor(request) {
+        if (["POST", "PUT"].includes(request.method.toUpperCase())) {
+          request.headers["Content-Type"] = "application/json; version=1.0";
+        }
+        return request;
+      }
+    });
+  }).catch(() => document.querySelector("main").textContent = "Cannot load the API. Run make openapi and reload.");
+</script>
+</body>
+</html>

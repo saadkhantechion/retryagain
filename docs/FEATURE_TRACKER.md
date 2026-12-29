@@ -39,3 +39,4 @@
 | RA-034 | Performance and scalability | MS33 | Locally verified. [Load checks](PERFORMANCE.md) for ingestion, scheduling and bulk work. Both 10,001-row comparisons passed. Full suite passed 484 scenarios. |
 | RA-035 | Enterprise installation and release packaging | MS34 | Internal 0.1.0-dev.36 verified. Both syntheses, installation, simulated upgrade and restore passed. External redistribution review and AWS runtime parity pending. |
 | RA-036 | [AWS application runtime](../cdk/MS21.md#ms214--runtime-deployment) | MS21.4 | Live. Six ECS services, seven images, three stable consumer groups and a verified CloudFront sign-in page. |
+| RA-037 | [API integration kit](api/README.md) | MS35 | Locally verified 61 Smithy routes against OpenAPI and Postman, rendered Swagger UI and exercised curl and Python against isolated services. CI checks the committed files for drift. |
