@@ -17,7 +17,7 @@ make onprem-prerequisite-synth CONFIG=cdk/prerequisite/config/existing.example.j
 make onprem-runtime-synth ENV=prod
 ```
 
-Review the assembly under `cdk/cdk.out-<prefix>/`. Each new synth for the same prefix replaces the previous assembly.
+TypeScript compiles into `cdk/generated/dist/`. Review the assembly under `cdk/generated/cdk.out-<prefix>/`. Each new synth for the same prefix replaces the previous assembly.
 
 ## Configuration and deployment
 

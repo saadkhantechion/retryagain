@@ -3,7 +3,7 @@
   "private": true,
   "scripts": {
     "build": "tsc",
-    "test": "npm run build && node --test dist/test/*.js",
+    "test": "npm run build && node --test generated/dist/test/*.js",
     "synth": "npm run build && cdk synth --quiet"
   },
   "dependencies": {

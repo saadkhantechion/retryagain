@@ -16,7 +16,7 @@ stage=${ENV:-dev}
 [[ "$stage" == dev || "$stage" == prod ]] || { echo 'ENV must be dev or prod' >&2; exit 2; }
 profile=${profile:-"$PWD/$layer/config/$stage.json"}
 [[ -f "$profile" ]] || { echo "Missing configuration: $profile" >&2; exit 2; }
-assembly="cdk.out-$owner-$layer"
+assembly="generated/cdk.out-$owner-$layer"
 mount=()
 if [[ "$layer" == runtime ]]; then
   ui=retry-console
@@ -30,5 +30,5 @@ docker run --rm ${mount[@]+"${mount[@]}"} -v "$PWD:/app" -v "$profile:/input.jso
   -e RA_TARGET="$owner-$layer" -e RA_CONFIG=/input.json -e AWS_EC2_METADATA_DISABLED=true node:22-alpine \
   sh -ec 'npm ci --ignore-scripts --no-audit --no-fund && npm run synth -- --no-lookups --output "$1"' sh "$assembly"
 if [[ "$action" != synth ]]; then
-  node dist/common/deploy.js "$component" "$layer" "$profile" "$assembly" "$action"
+  node generated/dist/common/deploy.js "$component" "$layer" "$profile" "$assembly" "$action"
 fi

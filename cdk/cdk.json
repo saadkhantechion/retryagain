@@ -1,5 +1,6 @@
 {
-  "app": "node dist/common/launch.js",
+  "app": "node generated/dist/common/launch.js",
+  "output": "generated/cdk.out",
   "versionReporting": false,
   "context": {
     "@aws-cdk/aws-signer:signingProfileNamePassedToCfn": true,
