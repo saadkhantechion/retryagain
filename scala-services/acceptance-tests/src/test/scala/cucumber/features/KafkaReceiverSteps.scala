@@ -5,7 +5,7 @@ import cats.effect.unsafe.implicits.global
 import cucumber.state.ScenarioState.current
 import cucumber.utils.PostgresUtils
 import io.cucumber.scala.{EN, ScalaDsl}
-import retryagain.common.FailedTransactionService
+import retryagain.common.transaction.FailedTransactionService
 import retryagain.contracts.OriginalJson
 import retryagain.domain.Receipt
 import retryagain.ingress.{IngressRecord, KafkaReceiverRegistryDefault}
@@ -27,8 +27,8 @@ class KafkaReceiverSteps extends ScalaDsl with EN:
           if kind == "DLQ unavailable" then throw new IllegalStateException("offline")
           current.ingressEvents :+= headers("reason")
         }
-      override lazy val service: FailedTransactionService = new retryagain.common.FailedTransactionServiceDefault:
-        override lazy val repository = new retryagain.common.FailedTransactionRepositoryDefault:
+      override lazy val service: FailedTransactionService = new retryagain.common.transaction.FailedTransactionServiceDefault:
+        override lazy val repository = new retryagain.common.transaction.FailedTransactionRepositoryDefault:
           override lazy val database = PostgresUtils.database
         override def submit(e: TransactionEnvelope, body: OriginalJson): IO[Receipt] =
           IO(current.ingressCalls += 1) *> (if kind == "database unavailable" then IO.raiseError(StorageFailure())

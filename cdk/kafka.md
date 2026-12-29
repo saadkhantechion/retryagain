@@ -4,7 +4,7 @@ The prerequisite stack provisions EC2 Kafka when kafka.mode is create.
 
 ## Local acceptance
 
-Run `make cdk-test` and `make kafka-test` from the repository root. The Kafka test needs Bash, Docker, jq and OpenSSL with subjectAltName support. Run `sbt --server messaging/test scheduler/compile executor/compile` from scala-services.
+Run `make cdk-test` and `make kafka-test` from the repository root. The Kafka test needs Bash, Docker, jq and OpenSSL with subjectAltName support. Run `sbt --server common/test schedulerService/compile executorService/compile` from scala-services.
 
 The Kafka test runs two disposable Docker networks sequentially with no host port bindings. It runs the EC2 identity and broker scripts with a file-backed substitute for Secrets Manager and Docker volumes for persistent disks. It uses the Kafka CLI with a single partition to make order assertions deterministic. The CDK tests verify profile-specific partition counts. The test rejects invalid credentials and executor writes, then verifies two acknowledged messages across a restart or outage. It checks that each broker refuses disks with another cluster ID or node ID.
 

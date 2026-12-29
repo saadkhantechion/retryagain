@@ -5,7 +5,7 @@ import cats.effect.unsafe.implicits.global
 import cucumber.state.ScenarioState.current
 import io.cucumber.scala.{EN, ScalaDsl}
 import java.time.Instant
-import retryagain.common.AlertWorker
+import retryagain.common.alert.AlertWorker
 
 class AlertSteps extends ScalaDsl with EN:
   private val baseline                     = Instant.parse("2026-01-01T10:00:00Z")

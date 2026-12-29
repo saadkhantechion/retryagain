@@ -17,7 +17,7 @@ object PostgresUtils:
     ds.setPassword(database.getString("password"))
     ds
 
-  lazy val database = new retryagain.common.RequestDatabase(dataSource)
+  lazy val database = new retryagain.common.database.RequestDatabase(dataSource)
   lazy val migrator = new retryagain.migrator.FlywayMigrator:
     override lazy val source = PostgresUtils.dataSource
 

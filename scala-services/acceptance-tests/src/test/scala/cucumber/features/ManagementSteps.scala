@@ -126,5 +126,5 @@ object ManagementSteps:
     new ManagementRegistryDefault:
       override lazy val connections = new retryagain.transport.CallbackConnectionsDefault:
         override lazy val destinations = CallbackSecuritySteps.config
-      override lazy val access     = retryagain.common.TestAccess.console(current.cognito)
+      override lazy val access     = retryagain.common.access.TestAccess.console(current.cognito)
       override lazy val dataSource = PostgresUtils.dataSource

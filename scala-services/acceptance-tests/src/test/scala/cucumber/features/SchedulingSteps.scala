@@ -6,7 +6,7 @@ import cucumber.state.ScenarioState.current
 import cucumber.utils.PostgresUtils
 import io.cucumber.scala.EN
 import io.cucumber.scala.ScalaDsl
-import retryagain.common.RetryTiming
+import retryagain.common.policy.RetryTiming
 import retryagain.scheduler.SchedulerRegistryDefault
 import retryagain.smithy.api.policy.RetryInterval
 import smithy4s.Blob

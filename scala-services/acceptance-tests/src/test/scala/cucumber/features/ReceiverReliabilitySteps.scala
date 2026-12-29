@@ -8,7 +8,8 @@ import cucumber.state.HttpExchange
 import cucumber.state.ScenarioState.current
 import cucumber.utils.PostgresUtils
 import io.cucumber.scala.{EN, ScalaDsl}
-import retryagain.common.{DatabasePool, TestAccess}
+import retryagain.common.access.TestAccess
+import retryagain.common.database.DatabasePool
 import scala.concurrent.duration.*
 
 class ReceiverReliabilitySteps extends ScalaDsl with EN:

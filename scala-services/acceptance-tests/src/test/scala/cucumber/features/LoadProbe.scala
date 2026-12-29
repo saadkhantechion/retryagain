@@ -3,7 +3,7 @@ package cucumber.features
 import cats.effect.IO
 import cats.effect.unsafe.implicits.global
 import com.typesafe.config.ConfigFactory
-import retryagain.common.DatabasePool
+import retryagain.common.database.DatabasePool
 import scala.concurrent.duration.*
 import javax.sql.DataSource
 

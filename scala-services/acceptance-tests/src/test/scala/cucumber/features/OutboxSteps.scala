@@ -65,7 +65,7 @@ class OutboxSteps extends ScalaDsl with EN:
   When("the previous publisher acknowledges its delivery") { () =>
     val registry = new SchedulerRegistryDefault:
       override lazy val dataSource = PostgresUtils.dataSource
-    val previous = retryagain.common.Publication(
+    val previous = retryagain.common.outbox.Publication(
       java.util.UUID.randomUUID(),
       current.executionRequest.copy(executionUUID = java.util.UUID.fromString("cd822836-7745-4ce2-b005-667f5b2721ee"))
     )

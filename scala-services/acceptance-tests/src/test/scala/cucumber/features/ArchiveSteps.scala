@@ -5,7 +5,7 @@ import cats.effect.unsafe.implicits.global
 import cucumber.state.ScenarioState.current
 import cucumber.utils.PostgresUtils
 import io.cucumber.scala.{EN, ScalaDsl}
-import retryagain.common.ArchiveBatchRepositoryDefault
+import retryagain.common.archive.ArchiveBatchRepositoryDefault
 
 class ArchiveSteps extends ScalaDsl with EN:
   private val batches = new ArchiveBatchRepositoryDefault:

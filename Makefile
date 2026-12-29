@@ -37,7 +37,7 @@ db-down: ## Stop development PostgreSQL and retain its volume
 
 .PHONY: recovery-demo
 recovery-demo: ## Build and verify the full recovery loop in a disposable Compose project
-	cd scala-services && sbt --server migrator/Docker/publishLocal management/Docker/publishLocal receiver/Docker/publishLocal scheduler/Docker/publishLocal executor/Docker/publishLocal
+	cd scala-services && sbt --server migratorService/Docker/publishLocal managementService/Docker/publishLocal receiverService/Docker/publishLocal schedulerService/Docker/publishLocal executorService/Docker/publishLocal
 	bash scripts/check-recovery.sh
 
 .PHONY: readiness-demo
@@ -54,12 +54,12 @@ retry-console-build: ## Compile the console
 	cd retry-console && docker run --rm -v "$$PWD:/ui" -v "$$PWD/../console-login.ts:/console-login.ts:ro" -w /ui node:22-alpine sh -c 'npm ci --no-audit --no-fund && npm run build'
 
 console-up: console-build ## Start the console and configured management and receiver APIs on localhost
-	cd scala-services && sbt --server migrator/Docker/publishLocal management/Docker/publishLocal receiver/Docker/publishLocal
+	cd scala-services && sbt --server migratorService/Docker/publishLocal managementService/Docker/publishLocal receiverService/Docker/publishLocal
 	$(COMPOSE) --profile console up -d console
 
 .PHONY: console-demo
 console-demo: console-build ## Launch a disposable operator console with sample transactions
-	cd scala-services && sbt --server migrator/Docker/publishLocal management/Docker/publishLocal receiver/Docker/publishLocal
+	cd scala-services && sbt --server migratorService/Docker/publishLocal managementService/Docker/publishLocal receiverService/Docker/publishLocal
 	bash scripts/console-demo.sh
 
 .PHONY: console-down
@@ -69,7 +69,7 @@ console-down: ## Stop the console and APIs without removing database data
 LOCAL := docker compose -f local-compose.yaml
 .PHONY: local-build local-up local-down local-update local-ps local-token clients-demo
 local-build: retry-console-build ## Build all local services and the console
-	cd scala-services && sbt --server migrator/Docker/publishLocal management/Docker/publishLocal receiver/Docker/publishLocal kafkaReceiver/Docker/publishLocal bulkRetryWorker/Docker/publishLocal scheduler/Docker/publishLocal executor/Docker/publishLocal
+	cd scala-services && sbt --server migratorService/Docker/publishLocal managementService/Docker/publishLocal receiverService/Docker/publishLocal kafkaReceiverService/Docker/publishLocal bulkRetryWorkerService/Docker/publishLocal schedulerService/Docker/publishLocal executorService/Docker/publishLocal
 
 local-up: local-build ## Start the complete retry stack on localhost
 	bash scripts/local-up.sh

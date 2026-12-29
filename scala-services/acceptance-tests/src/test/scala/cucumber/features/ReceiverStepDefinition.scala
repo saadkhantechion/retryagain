@@ -75,7 +75,7 @@ object ReceiverStepDefinition:
           topics -> writer
         }
         override lazy val access =
-          if current.cognito then retryagain.common.TestAccess.senderAccess else retryagain.common.TestAccess.access
+          if current.cognito then retryagain.common.access.TestAccess.senderAccess else retryagain.common.access.TestAccess.access
         override lazy val dataSource  = source
         override lazy val requestBody = local
       registry.http.app

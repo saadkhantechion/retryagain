@@ -185,20 +185,17 @@ The sbt launcher reads `scala-services/project/build.properties`. The check scri
 | Directory | Responsibility |
 | --- | --- |
 | smithydef | Smithy models, generated Scala service interfaces, JSON schemas and types |
-| contracts | Decode the wire envelope, enforce payload rules and map to domain commands |
-| domain | Immutable scope, transaction key, commands, receipts and rejections |
-| common | Shared transaction, callback and policy service and repository traits with ScalikeJDBC implementations |
-| persistence | Persistence module for scheduler and executor dependencies |
-| migrator | Standalone Flyway job and schema-only pre-release baseline |
-| receiver | Cats Effect IOApp, Smithy4s http4s routes and Ember server |
-| kafka-receiver | Consumes incoming transaction messages from Kafka |
-| bulk-retry-worker | Processes operator-requested bulk retries in batches |
-| messaging | Execution-reference JSON codec and Kafka publisher and consumer |
-| scheduler | Scheduling interface for scoped claims and outbox writes |
-| callback-transport | Shared credential resolution, AWS clients and read-only connection tests |
-| executor | Execution leases, attempt history and HTTP, Kafka, Kinesis, SQS, SNS and no-op delivery |
-| management | Management APIs, archive jobs and [alert evaluation and notification delivery](docs/ALERTS.md) |
+| common | [Shared business packages](scala-services/common/src/main/scala/retryagain/common) group services and repositories with their implementations. Shared database utilities live in `retryagain.common.database`. |
+| migrator-service | Standalone Flyway job and schema-only pre-release baseline |
+| receiver-service | Cats Effect IOApp, Smithy4s http4s routes and Ember server |
+| kafka-receiver-service | Consumes incoming transaction messages from Kafka |
+| bulk-retry-worker-service | Processes operator-requested bulk retries in batches |
+| scheduler-service | Scheduling interface for scoped claims and outbox writes |
+| executor-service | Execution leases, attempt history and HTTP, Kafka, Kinesis, SQS, SNS and no-op delivery |
+| management-service | Management APIs, archive jobs and [alert evaluation and notification delivery](docs/ALERTS.md) |
 | acceptance-tests | Cucumber scenarios and step definitions, with sbt project ID `acceptanceTests` |
+
+The `common` module also contains the `retryagain.domain` business values, `retryagain.contracts` wire decoders, `retryagain.messaging` Kafka clients and `retryagain.transport` callback clients.
 
 See the [callback and policy operations](docs/CALLBACKS_AND_POLICIES.md) for management API examples.
 
@@ -235,7 +232,7 @@ If the first failure and success overlap, success can arrive before the failure 
 
 Follow the [Scala Techion DI template](https://github.com/saadkhantechion/scala-techion/blob/main/di-template/README.md). Implementation traits declare lazy dependencies. `ReceiverRegistryDefault` and `ManagementRegistryDefault` inject them using their self references. Cats Effect Resource acquires and releases HikariCP and Ember. Keep resource acquisition out of lazy values and run blocking SQL through `IO.blocking`.
 
-From `scala-services/`, run `sbt 'receiver/Test/runMain retryagain.receiver.RegistryCheckMain'` to exercise the generated client and routes against a repository override. The [JUnit runner](scala-services/acceptance-tests/src/test/scala/cucumber/features/CucumberTestRunner.scala) runs the sequential functional suites including Access.feature and Retention.feature. Glue and resources live under `acceptance-tests/src/test`. The report is `scala-services/acceptance-tests/target/cucumber.html`.
+From `scala-services/`, run `sbt 'receiverService/Test/runMain retryagain.receiver.RegistryCheckMain'` to exercise the generated client and routes against a repository override. The [JUnit runner](scala-services/acceptance-tests/src/test/scala/cucumber/features/CucumberTestRunner.scala) runs the sequential functional suites including Access.feature and Retention.feature. Glue and resources live under `acceptance-tests/src/test`. The report is `scala-services/acceptance-tests/target/cucumber.html`.
 
 ## Scala configuration
 
@@ -285,7 +282,7 @@ The alias cleans prior results, enables scoverage, compiles all modules, runs th
 See the [scheduler lifecycle and sequence diagrams](docs/scheduler.md). From scala-services, build and start the polling worker with a fresh development database.
 
 ```sh
-sbt --server migrator/Docker/publishLocal scheduler/Docker/publishLocal
+sbt --server migratorService/Docker/publishLocal schedulerService/Docker/publishLocal
 docker compose --profile scheduler up -d scheduler
 ```
 
@@ -300,7 +297,7 @@ Run `bash scripts/check-kafka.sh` from the repository root after building the im
 From scala-services, use a fresh development database and start both workers with the local broker.
 
 ```sh
-sbt --server migrator/Docker/publishLocal scheduler/Docker/publishLocal executor/Docker/publishLocal management/Docker/publishLocal
+sbt --server migratorService/Docker/publishLocal schedulerService/Docker/publishLocal executorService/Docker/publishLocal managementService/Docker/publishLocal
 docker compose --profile scheduler --profile executor up -d scheduler executor
 ```
 
@@ -318,7 +315,7 @@ Build the local migrator image and run it independently from the project root.
 
 ```bash
 sdk env
-(cd scala-services && sbt migrator/Docker/publishLocal)
+(cd scala-services && sbt migratorService/Docker/publishLocal)
 make db-up
 make db-migrate
 make db-down
@@ -326,7 +323,7 @@ make db-down
 
 `db-migrate` also ensures PostgreSQL is ready. It uses the current local image, so rebuild after editing migration files. `db-down` stops just the development database and retains its volume. Use it after dependent services have stopped. The functional-test stack is separate.
 
-For an external database, supply POSTGRES_URL, POSTGRES_USER and POSTGRES_PASSWORD to the migrator process and run `sbt migrator/run` from `scala-services/`. Run it once per deployment and require exit code zero before launching applications. Local Compose uses the same demo credentials for each container. Deployments can provide separate credentials for schema changes and application queries.
+For an external database, supply POSTGRES_URL, POSTGRES_USER and POSTGRES_PASSWORD to the migrator process and run `sbt migratorService/run` from `scala-services/`. Run it once per deployment and require exit code zero before launching applications. Local Compose uses the same demo credentials for each container. Deployments can provide separate credentials for schema changes and application queries.
 
 ## Pre-release database
 
@@ -347,7 +344,7 @@ With Docker running and your SDKMAN environment active, run `bash scripts/check.
 To build just the images, run this from `scala-services/`. The `publishLocal` tasks only use the local Docker daemon.
 
 ```bash
-sbt ';migrator/Docker/publishLocal;receiver/Docker/publishLocal;management/Docker/publishLocal'
+sbt ';migratorService/Docker/publishLocal;receiverService/Docker/publishLocal;managementService/Docker/publishLocal'
 ```
 
 Use synthetic payloads for local development. Only receiver health is public. See [feature status](docs/FEATURE_TRACKER.md).

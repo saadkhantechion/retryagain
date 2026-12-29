@@ -2,7 +2,7 @@ set -eu
 cd "$(dirname "$0")/.."
 (
   cd scala-services
-  sbt ';Test/compile;receiver/Test/runMain retryagain.receiver.RegistryCheckMain;migrator/Docker/publishLocal;receiver/Docker/publishLocal'
+  sbt ';Test/compile;receiverService/Test/runMain retryagain.receiver.RegistryCheckMain;migratorService/Docker/publishLocal;receiverService/Docker/publishLocal'
 )
 cd scala-services
 if [ -z "${RETRYAGAIN_AUTH_PUBLIC_KEY:-}" ]; then

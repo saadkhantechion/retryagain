@@ -6,7 +6,7 @@ import cucumber.state.ScenarioState.current
 import cucumber.utils.PostgresUtils
 import io.cucumber.scala.EN
 import io.cucumber.scala.ScalaDsl
-import retryagain.common.*
+import retryagain.common.execution.{Delivery, DeliveryOutcome, DeliveryResult}
 import retryagain.executor.CallbackClient
 import retryagain.executor.ExecutorRegistryDefault
 import retryagain.smithy.api.receiver.ExecutionRequest

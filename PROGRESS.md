@@ -6,6 +6,12 @@
 
 [Feature tracker](docs/FEATURE_TRACKER.md) · [Local setup](README.md) · [Design notes](.tmp/brainstorming.md) · [Shared design discussion](https://chatgpt.com/share/6b2e1a18-0d40-83ea-82a1-194566ac215e)
 
+**2026-12-29 · Scala module maintenance** — All seven runnable modules now use the `-service` suffix and camelCase sbt IDs ending in `Service`. Each compiled and staged with its existing launcher. The five approved JUnit Cucumber features passed all 81 scenarios on fresh PostgreSQL. After removing the empty `persistence` project, the unused policy traits and the migrator’s domain and ScalikeJDBC dependencies, both affected services compiled from clean outputs and all 81 scenarios passed again. The MS35 next action is unchanged.
+
+**2026-12-29 · Common packages** — Grouped the 62 production files into 14 packages and moved `TestAccess` to `common.access`. All affected modules compiled and the five approved JUnit Cucumber features passed on fresh PostgreSQL. Bulk operation extraction and moving `RetryTiming` to domain remain separate follow-ups.
+
+**2026-12-29 · Shared module consolidation** — Moved callback transport, contracts, domain and messaging into `common` with unchanged package names. All seven services compiled. The messaging unit test and 81 approved scenarios passed. The MS35 next action is unchanged.
+
 ## What we are building
 
 Applications register failed transactions. RetryAgain schedules callbacks under the policy for the originating service and transaction group. Only the application can report business success. Once it does, no later failure, queued message or operator replay may reopen that transaction. A callback already in flight can still finish, so handlers must support idempotency.
@@ -18,9 +24,9 @@ Use [brainstorming.md](.tmp/brainstorming.md) as the design reference. The final
 
 | Milestones | Where the work belongs |
 | --- | --- |
-| MS01–02 | `smithydef`, `contracts`, `domain`, `receiver`, `persistence`, `migrator` and `acceptance-tests` implement and verify ingestion. |
+| MS01–02 | `smithydef`, `receiver-service`, `common`, `migrator-service` and `acceptance-tests` implement and verify ingestion. |
 | MS03–04, MS09–11 | Implement policy administration in `management` using the shared contracts and persistence layer. |
-| MS05–08 | Implement the `scheduler`, `messaging` and `executor` ports. Schedule from metadata, send versioned references through Kafka and load payloads in the executor. |
+| MS05–08 | Implement scheduling and execution in `scheduler-service` and `executor-service` using `retryagain.messaging` in `common`. Schedule from metadata, send versioned references through Kafka and load payloads in the executor. |
 | MS13–15 | Package the standalone migrator and the prerequisite and runtime CDK apps. |
 
 See the [module guide](README.md#scala-modules) for the current implementation boundaries.

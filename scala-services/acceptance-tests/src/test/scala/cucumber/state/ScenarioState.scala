@@ -26,9 +26,9 @@ final class ScenarioState private ():
   var credentialCheck: Option[Boolean] = None
   var cognito                          = false
   management.request.headers =
-    Map("Host" -> "default.retryagain.test", "Authorization" -> retryagain.common.TestAccess.header("operator"))
+    Map("Host" -> "default.retryagain.test", "Authorization" -> retryagain.common.access.TestAccess.header("operator"))
   receiver.request.headers =
-    Map("Host" -> "default.retryagain.test", "Authorization" -> retryagain.common.TestAccess.header("sender"))
+    Map("Host" -> "default.retryagain.test", "Authorization" -> retryagain.common.access.TestAccess.header("sender"))
 
   lazy val transactionId        = UUID.randomUUID().toString
   lazy val transactionTimestamp = Instant.now().toString
@@ -47,7 +47,7 @@ final class ScenarioState private ():
   var deliveries: List[ExecutionRequest]                 = Nil
   var publicationFailed                                  = false
   var acknowledgements                                   = 0
-  var callbacks: List[retryagain.common.Delivery]        = Nil
+  var callbacks: List[retryagain.common.execution.Delivery]        = Nil
   var redacted: Option[Int]                              = None
   var receiverResults: List[(Int, String)]               = Nil
   var concurrentStatuses: List[Int]                      = Nil

@@ -3,7 +3,7 @@ package cucumber.features
 import cucumber.state.ScenarioState.current
 import io.cucumber.scala.EN
 import io.cucumber.scala.ScalaDsl
-import retryagain.common.TestAccess
+import retryagain.common.access.TestAccess
 
 class AccessSteps extends ScalaDsl with EN:
   Given("the API caller uses {string} credentials") { (identity: String) =>
@@ -19,7 +19,7 @@ class AccessSteps extends ScalaDsl with EN:
 
   When("retention processes resolved transactions through {string}") { (cutoff: String) =>
     import cats.effect.unsafe.implicits.global
-    val repository = new retryagain.common.RetentionRepositoryDefault:
+    val repository = new retryagain.common.archive.RetentionRepositoryDefault:
       override lazy val database = cucumber.utils.PostgresUtils.database
     current.redacted = Some(repository.redactResolved(java.time.Instant.parse(cutoff), 1).unsafeRunSync())
   }
