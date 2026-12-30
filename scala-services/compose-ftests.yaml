@@ -1,5 +1,8 @@
 name: retryagain-ftests
 services:
+  floci:
+    image: floci/floci:2.7.0
+    ports: ["127.0.0.1:${FLOCI_PORT:-4566}:4566"]
   db:
     image: postgres:16
     environment:

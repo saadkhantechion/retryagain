@@ -8,7 +8,7 @@ function stack() { docker compose -f compose.yaml -f compose-executor-check.yaml
 function query() { stack exec -T -e PGOPTIONS=-csearch_path=retryagain db psql -U postgres -At -v ON_ERROR_STOP=1 "$@"; }
 trap 'stack down -v' EXIT
 stack up -d --wait sink executor scheduler management
-awk '/"""/ {n++; next} n==1' acceptance-tests/src/test/resources/cucumber/features/SchedulerPolling.feature | sed '/INSERT INTO retry_management/,$d' | query
+awk '/"""/ {n++; next} n==1' cucumber-tests/src/test/resources/cucumber/features/SchedulerPolling.feature | sed '/INSERT INTO retry_management/,$d' | query
 query <<'SQL'
 INSERT INTO transactions (service,grp,id,original,payload_is_json,original_context,occurred_at,status)
 SELECT service,grp,gen_random_uuid(),original,payload_is_json,original_context,occurred_at,status

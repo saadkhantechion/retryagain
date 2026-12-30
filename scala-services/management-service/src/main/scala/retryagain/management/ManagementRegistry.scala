@@ -5,7 +5,7 @@ import cats.effect.Resource
 import org.http4s.HttpRoutes
 import retryagain.common.alert.{AlertRepository, AlertService}
 import retryagain.common.apiclient.{ApiClientRepository, ApiClientService}
-import retryagain.common.archive.{ArchiveBatchRepository, ArchiveRepository, ArchiveService}
+import retryagain.management.archive.{ArchiveRepository, ArchiveService}
 import retryagain.common.callback.{CallbackConnections, CallbackRepository, CallbackService}
 import retryagain.common.directory.{DirectoryRepository, DirectoryService}
 import retryagain.common.policy.{PolicyRepository, PolicyService}
@@ -23,7 +23,6 @@ trait ManagementRegistry:
   lazy val directoryRepository: DirectoryRepository
   lazy val archiveRepository: ArchiveRepository
   lazy val archiveService: ArchiveService
-  lazy val archiveBatchRepository: ArchiveBatchRepository
   lazy val callbackRepository: CallbackRepository
   lazy val policyRepository: PolicyRepository
   lazy val connections: CallbackConnections

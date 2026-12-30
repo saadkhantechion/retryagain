@@ -13,7 +13,7 @@ shutil.copy2(root / 'LICENSE', out / 'LICENSE')
 for name in ("retryagain", "init.sql","grants.sql"):
     shutil.copy2(root/"distribution"/name,out/name)
 (out/"compose.yaml").write_text((root/"distribution/compose.yaml").read_text().replace("@VERSION@",version))
-for name in ("migrator","scheduler","executor","receiver","management","bulk-retry-worker","kafka-receiver"):
+for name in ("migrator","archive","scheduler","executor","receiver","management","bulk-retry-worker","kafka-receiver"):
     stage, = [Path(line[7:]) for line in Path(log).read_text().splitlines()
               if line.startswith("[info] /") and line.endswith("/"+name+"-service/docker/stage")]
     dest = out/"images"/name

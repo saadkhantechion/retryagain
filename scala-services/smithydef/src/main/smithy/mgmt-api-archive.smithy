@@ -9,7 +9,7 @@ use retryagain.smithy.api.receiver#StorageFailure
 @httpBearerAuth
 service ArchiveApi {
     version: "1.0"
-    operations: [GetArchive, PreviewArchive, StartArchive, SetArchiveSchedule, DisableArchiveSchedule]
+    operations: [GetArchive, PreviewArchive, StartArchive, SetArchiveSchedule, PauseArchiveSchedule, ResumeArchiveSchedule, DisableArchiveSchedule]
 }
 
 @error("client")
@@ -28,7 +28,8 @@ structure ArchivePreview {
 structure ArchiveSchedule {
     @required ageDays: Integer
     @required everyHours: Integer
-    @required @timestampFormat("date-time") nextRun: Timestamp
+    @required paused: Boolean
+    @timestampFormat("date-time") nextRun: Timestamp
 }
 
 structure ArchiveRun {
@@ -88,4 +89,29 @@ operation SetArchiveSchedule {
 @http(method: "DELETE", uri: "/management/archives/schedule", code: 204)
 operation DisableArchiveSchedule {
     errors: [StorageFailure]
+}
+
+@error("client")
+@httpError(404)
+structure ArchiveScheduleMissing {}
+
+structure ArchiveInvocation {
+    @required source: String
+    time: String
+    ageDays: Integer
+    runId: UUID
+}
+
+@idempotent
+@http(method: "POST", uri: "/management/archives/schedule/pause", code: 200)
+operation PauseArchiveSchedule {
+    output: ArchiveSchedule
+    errors: [ArchiveScheduleMissing, StorageFailure]
+}
+
+@idempotent
+@http(method: "POST", uri: "/management/archives/schedule/resume", code: 200)
+operation ResumeArchiveSchedule {
+    output: ArchiveSchedule
+    errors: [ArchiveScheduleMissing, StorageFailure]
 }

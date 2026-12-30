@@ -34,6 +34,15 @@
       "maxCount": 5,
       "imageTag": "1.0.0"
     },
+    "archive": {
+      "enabled": true,
+      "cpu": 1024,
+      "memoryMb": 2048,
+      "desiredCount": 2,
+      "minCount": 2,
+      "maxCount": 5,
+      "imageTag": "1.0.0"
+    },
     "scheduler": {
       "enabled": true,
       "cpu": 1024,

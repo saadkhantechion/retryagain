@@ -1,5 +1,4 @@
 package retryagain.scheduler
-import retryagain.common.archive.{RetentionRepository, RetentionRepositoryDefault}
 import retryagain.common.outbox.{OutboxRepository, OutboxRepositoryDefault}
 import retryagain.common.scheduler.{
   RetryManagementRepository,

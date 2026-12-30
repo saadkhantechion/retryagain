@@ -10,7 +10,7 @@ stack() { docker compose -f compose.yaml --profile console "$@"; }
 trap 'stack down -v' EXIT
 trap 'exit 130' INT
 trap 'exit 143' TERM
-stack up -d --wait --wait-timeout 120 console
+stack up -d --wait --wait-timeout 120 console archive
 stack exec -T -e PGOPTIONS=-csearch_path=retryagain db psql -U postgres -v ON_ERROR_STOP=1 <<'SQL'
 INSERT INTO schedulers(name,running) VALUES ('Billing retries',true),('Fulfillment',false);
 INSERT INTO callbacks(name,endpoint) VALUES

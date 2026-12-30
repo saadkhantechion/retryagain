@@ -6,7 +6,7 @@ FTEST_COMPOSE := docker compose -f scala-services/compose-ftests.yaml
 help: ## List available commands
 	@awk -F ':.*## ' '/^[a-zA-Z0-9_-]+:.*## / {printf "  make %-14s %s\n", $$1, $$2}' $(MAKEFILE_LIST)
 
-ftest-up: ## Start PostgreSQL for local functional tests and wait for readiness
+ftest-up: ## Start PostgreSQL and Floci for local functional tests and wait for readiness
 	$(FTEST_COMPOSE) up -d --wait --wait-timeout 60
 	# POSTGRES_DB only initializes a new volume.
 	@printf '%s\n' "SELECT 'CREATE DATABASE retryagain_ftests' WHERE NOT EXISTS (SELECT FROM pg_database WHERE datname = 'retryagain_ftests')" '\gexec' | \
@@ -14,10 +14,10 @@ ftest-up: ## Start PostgreSQL for local functional tests and wait for readiness
 
 .PHONY: load-test
 load-test: ## Measure receiver, scheduler and bulk worker using isolated PostgreSQL
-	cd scala-services && CUCUMBER_FILTER_TAGS=@load LOAD_ROWS=$${LOAD_ROWS:-2001} LOAD_SCHEDULER_BATCH=$${LOAD_SCHEDULER_BATCH:-100} LOAD_BULK_BATCH=$${LOAD_BULK_BATCH:-500} ./build.sh
+	cd scala-services && CUCUMBER_FEATURES=classpath:cucumber/features/Load.feature CUCUMBER_FILTER_TAGS=@load LOAD_ROWS=$${LOAD_ROWS:-2001} LOAD_SCHEDULER_BATCH=$${LOAD_SCHEDULER_BATCH:-100} LOAD_BULK_BATCH=$${LOAD_BULK_BATCH:-500} ./build.sh
 
 ftest-run: ## Run the JUnit Cucumber suite against the running test database
-	cd scala-services && sbt --server 'acceptanceTests/testOnly cucumber.features.CucumberTestRunner'
+	cd scala-services && FLOCI_ENDPOINT="http://$$(docker compose -f compose-ftests.yaml port floci 4566)" sbt --server 'cucumberTests/testOnly cucumber.features.CucumberTestRunner'
 
 coverage: ## Run functional tests with coverage and open the aggregate HTML report
 	cd scala-services && sbt --server ftest-coverage
@@ -37,7 +37,7 @@ db-down: ## Stop development PostgreSQL and retain its volume
 
 .PHONY: recovery-demo
 recovery-demo: ## Build and verify the full recovery loop in a disposable Compose project
-	cd scala-services && sbt --server migratorService/Docker/publishLocal managementService/Docker/publishLocal receiverService/Docker/publishLocal schedulerService/Docker/publishLocal executorService/Docker/publishLocal
+	cd scala-services && sbt --server migratorService/Docker/publishLocal managementService/Docker/publishLocal archiveService/Docker/publishLocal receiverService/Docker/publishLocal schedulerService/Docker/publishLocal executorService/Docker/publishLocal
 	bash scripts/check-recovery.sh
 
 .PHONY: readiness-demo
@@ -54,22 +54,22 @@ retry-console-build: ## Compile the console
 	cd retry-console && docker run --rm -v "$$PWD:/ui" -v "$$PWD/../console-login.ts:/console-login.ts:ro" -w /ui node:22-alpine sh -c 'npm ci --no-audit --no-fund && npm run build'
 
 console-up: console-build ## Start the console and configured management and receiver APIs on localhost
-	cd scala-services && sbt --server migratorService/Docker/publishLocal managementService/Docker/publishLocal receiverService/Docker/publishLocal
-	$(COMPOSE) --profile console up -d console
+	cd scala-services && sbt --server migratorService/Docker/publishLocal managementService/Docker/publishLocal archiveService/Docker/publishLocal receiverService/Docker/publishLocal
+	$(COMPOSE) --profile console up -d console archive
 
 .PHONY: console-demo
 console-demo: console-build ## Launch a disposable operator console with sample transactions
-	cd scala-services && sbt --server migratorService/Docker/publishLocal managementService/Docker/publishLocal receiverService/Docker/publishLocal
+	cd scala-services && sbt --server migratorService/Docker/publishLocal managementService/Docker/publishLocal archiveService/Docker/publishLocal receiverService/Docker/publishLocal
 	bash scripts/console-demo.sh
 
 .PHONY: console-down
 console-down: ## Stop the console and APIs without removing database data
-	$(COMPOSE) --profile console stop console management api
+	$(COMPOSE) --profile console stop console management api archive
 
 LOCAL := docker compose -f local-compose.yaml
 .PHONY: local-build local-up local-down local-update local-ps local-token clients-demo
 local-build: retry-console-build ## Build all local services and the console
-	cd scala-services && sbt --server migratorService/Docker/publishLocal managementService/Docker/publishLocal receiverService/Docker/publishLocal kafkaReceiverService/Docker/publishLocal bulkRetryWorkerService/Docker/publishLocal schedulerService/Docker/publishLocal executorService/Docker/publishLocal
+	cd scala-services && sbt --server migratorService/Docker/publishLocal managementService/Docker/publishLocal archiveService/Docker/publishLocal receiverService/Docker/publishLocal kafkaReceiverService/Docker/publishLocal bulkRetryWorkerService/Docker/publishLocal schedulerService/Docker/publishLocal executorService/Docker/publishLocal
 
 local-up: local-build ## Start the complete retry stack on localhost
 	bash scripts/local-up.sh
@@ -83,7 +83,7 @@ local-ps: ## Show local service status
 local-token: ## Show the current temporary local operator token
 	@$(LOCAL) exec -T local-issuer cat /run/local/operator && echo
 
-local-update: ## Rebuild one service with SERVICE=retry-console, retry-mgmt-service, retry-receiver, kafka-receiver, bulk-retry-worker, scheduler or executor
+local-update: ## Rebuild one service with SERVICE=retry-console, retry-mgmt-service, retry-receiver, kafka-receiver, bulk-retry-worker, archive, scheduler or executor
 	@bash scripts/local-update.sh "$${SERVICE:-}"
 
 clients-demo: local-build ## Exercise local API client administration

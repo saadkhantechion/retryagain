@@ -6,6 +6,8 @@ Compile / mainClass  := Some("retryagain.management.ManagementMain")
 Compile / run / fork := true
 
 libraryDependencies ++= Seq(
+  "software.amazon.awssdk" % "scheduler" % "2.31.78",
+  "software.amazon.awssdk" % "lambda" % "2.31.78",
   "org.typelevel"                %% "cats-effect"         % "3.7.1",
   "org.slf4j"                     % "slf4j-simple"        % "2.0.17",
   "com.disneystreaming.smithy4s" %% "smithy4s-http4s"     % smithy4sVersion.value,

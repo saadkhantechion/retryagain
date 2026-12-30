@@ -199,6 +199,7 @@ CREATE INDEX recovery_audit_by_group ON recovery_audit(service,grp,audit_id DESC
 
 -- One recurring schedule and at most one unfinished job per installation.
 CREATE TABLE archive_schedule (
+  paused boolean NOT NULL DEFAULT false,
   singleton boolean PRIMARY KEY DEFAULT true CHECK (singleton),
   age_days integer NOT NULL CHECK (age_days BETWEEN 1 AND 36500),
   every_hours integer NOT NULL CHECK (every_hours BETWEEN 1 AND 8760),

@@ -184,16 +184,17 @@ The sbt launcher reads `scala-services/project/build.properties`. The check scri
 
 | Directory | Responsibility |
 | --- | --- |
-| smithydef | Smithy models, generated Scala service interfaces, JSON schemas and types |
-| common | [Shared business packages](scala-services/common/src/main/scala/retryagain/common) group services and repositories with their implementations. Shared database utilities live in `retryagain.common.database`. |
-| migrator-service | Standalone Flyway job and schema-only pre-release baseline |
-| receiver-service | Cats Effect IOApp, Smithy4s http4s routes and Ember server |
-| kafka-receiver-service | Consumes incoming transaction messages from Kafka |
-| bulk-retry-worker-service | Processes operator-requested bulk retries in batches |
-| scheduler-service | Scheduling interface for scoped claims and outbox writes |
-| executor-service | Execution leases, attempt history and HTTP, Kafka, Kinesis, SQS, SNS and no-op delivery |
-| management-service | Management APIs, archive jobs and [alert evaluation and notification delivery](docs/ALERTS.md) |
-| acceptance-tests | Cucumber scenarios and step definitions, with sbt project ID `acceptanceTests` |
+| [smithydef](scala-services/smithydef/README.md) | Smithy models, generated Scala service interfaces, JSON schemas and types |
+| [common](scala-services/common/README.md) | [Shared business packages](scala-services/common/src/main/scala/retryagain/common) group services and repositories with their implementations. Shared database utilities live in `retryagain.common.database`. |
+| [migrator-service](scala-services/migrator-service/README.md) | Standalone Flyway job and schema-only pre-release baseline |
+| [receiver-service](scala-services/receiver-service/README.md) | Cats Effect IOApp, Smithy4s http4s routes and Ember server |
+| [kafka-receiver-service](scala-services/kafka-receiver-service/README.md) | Consumes incoming transaction messages from Kafka |
+| [bulk-retry-worker-service](scala-services/bulk-retry-worker-service/README.md) | Processes operator-requested bulk retries in batches |
+| [scheduler-service](scala-services/scheduler-service/README.md) | Scheduling interface for scoped claims and outbox writes |
+| [executor-service](scala-services/executor-service/README.md) | Execution leases, attempt history and HTTP, Kafka, Kinesis, SQS, SNS and no-op delivery |
+| [archive-service](scala-services/archive-service/README.md) | Standalone background worker that polls PostgreSQL for [archive jobs](docs/ACCESS_AND_RETENTION.md#archive-jobs) on a timer |
+| [management-service](scala-services/management-service/README.md) | Management APIs, archive requests and [alert evaluation and notification delivery](docs/ALERTS.md) |
+| [cucumber-tests](scala-services/cucumber-tests/README.md) | Cucumber scenarios and step definitions, with sbt project ID `cucumberTests` |
 
 The `common` module also contains the `retryagain.domain` business values, `retryagain.contracts` wire decoders, `retryagain.messaging` Kafka clients and `retryagain.transport` callback clients.
 
@@ -221,7 +222,7 @@ A transaction is identified by service, group and UUID together. Different servi
 
 If the first failure and success overlap, success can arrive before the failure commits. After a 404, confirm registration and resubmit the success. Once success is acknowledged, replaying the original failure cannot reopen the transaction. Preserve the original timestamp and sender fields on failure replay.
 
-[ReceiverReliability.feature](scala-services/acceptance-tests/src/test/resources/cucumber/features/ReceiverReliability.feature) runs concurrent exchanges inside individual sequential scenarios. Each batch uses a fresh receiver and pool against the same test database. The [Docker recovery check](scripts/check-recovery.sh) also restarts the receiver, scheduler and executor and replays the original messages.
+[ReceiverReliability.feature](scala-services/cucumber-tests/src/test/resources/cucumber/features/ReceiverReliability.feature) runs concurrent exchanges inside individual sequential scenarios. Each batch uses a fresh receiver and pool against the same test database. The [Docker recovery check](scripts/check-recovery.sh) also restarts the receiver, scheduler and executor and replays the original messages.
 
 </details>
 
@@ -232,7 +233,7 @@ If the first failure and success overlap, success can arrive before the failure 
 
 Follow the [Scala Techion DI template](https://github.com/saadkhantechion/scala-techion/blob/main/di-template/README.md). Implementation traits declare lazy dependencies. `ReceiverRegistryDefault` and `ManagementRegistryDefault` inject them using their self references. Cats Effect Resource acquires and releases HikariCP and Ember. Keep resource acquisition out of lazy values and run blocking SQL through `IO.blocking`.
 
-From `scala-services/`, run `sbt 'receiverService/Test/runMain retryagain.receiver.RegistryCheckMain'` to exercise the generated client and routes against a repository override. The [JUnit runner](scala-services/acceptance-tests/src/test/scala/cucumber/features/CucumberTestRunner.scala) runs the sequential functional suites including Access.feature and Retention.feature. Glue and resources live under `acceptance-tests/src/test`. The report is `scala-services/acceptance-tests/target/cucumber.html`.
+From `scala-services/`, run `sbt 'receiverService/Test/runMain retryagain.receiver.RegistryCheckMain'` to exercise the generated client and routes against a repository override. The [JUnit runner](scala-services/cucumber-tests/src/test/scala/cucumber/features/CucumberTestRunner.scala) runs the sequential functional suites including Access.feature and Retention.feature. Glue and resources live under `cucumber-tests/src/test`. The report is `scala-services/cucumber-tests/target/cucumber.html`.
 
 ## Scala configuration
 
@@ -249,6 +250,13 @@ Define defaults in HOCON and place optional overrides such as `url = ${?POSTGRES
 
 ## Functional tests
 
+| Environment | Compose file | What runs |
+| --- | --- | --- |
+| Functional tests | [compose-ftests.yaml](scala-services/compose-ftests.yaml) | PostgreSQL and Floci. The JUnit runner exercises module code in its JVM, including SQS delivery through the production callback sender. |
+| Local demo | [local-compose.yaml](local-compose.yaml) | `make local-up` with demo authentication starts the application modules, console, Kafka, PostgreSQL, Floci and demo helpers. Floci listens on loopback port 4567 by default (`DEMO_FLOCI_PORT`). |
+
+Run `./build.sh` from `scala-services/` for an isolated test stack with random loopback ports and automatic teardown. The default runner selects Callback, Policy, Receiver, Scheduler and RetryLifecycle. Run `./build.sh --archive-lambda` from the same directory for the [archive Lambda integration scenarios](scala-services/archive-service/README.md#eventbridge-scheduler-and-lambda). They use AWS CLI v2 and a dedicated Docker socket override for Floci. Ordinary tests and the demo do not mount the socket.
+
 From the project root with Docker running, use:
 
 ```bash
@@ -258,13 +266,21 @@ make ftest-run
 make ftest-down
 ```
 
-Run `make help` to list commands. `make ftest-up` creates the retryagain_ftests database if it is missing from an existing volume. `make ftest-run` invokes the JUnit Cucumber runner directly through sbt. You can repeat it while PostgreSQL is running. Before each suite run, JUnit resets the retryagain schema in the isolated retryagain_ftests database and runs Flyway before the suite.
+Run `make help` to list commands. `make ftest-up` creates the retryagain_ftests database if it is missing from an existing volume. `make ftest-run` invokes the JUnit Cucumber runner directly through sbt. You can repeat it while both dependencies are running. Before each suite run, JUnit resets the retryagain schema in the isolated retryagain_ftests database and runs Flyway before the suite.
 
-For an IDE run, use `make ftest-up` from the project root, then launch CucumberTestRunner. Defaults are localhost:5432, database retryagain_ftests, user postgres, password demo. Before each scenario, the hook clears all application tables and resets identity sequences while preserving Flyway history. Use `make ftest-down` to stop the local test stack and retain its volume.
+For an IDE run, use `make ftest-up` from the project root, then launch CucumberTestRunner. For direct IDE runs set `AWS_ACCESS_KEY_ID=test` and `AWS_SECRET_ACCESS_KEY=test`. The forked sbt tests set these automatically. Floci defaults to `http://127.0.0.1:4566` (`FLOCI_ENDPOINT`). Database defaults are localhost:5432, database retryagain_ftests, user postgres, password demo. Before each scenario, the hook clears all application tables and resets identity sequences while preserving Flyway history. Use `make ftest-down` to stop the local test stack and retain its volume.
 
 ### Load checks
 
-Run `make load-test` at the project root with Docker running. It runs the three [load scenarios](docs/PERFORMANCE.md) with isolated PostgreSQL through the JUnit runner. The standard functional suite includes a smaller sample.
+Run `make load-test` at the project root with Docker running. It runs the three [load scenarios](docs/PERFORMANCE.md) with isolated PostgreSQL through the JUnit runner.
+
+To run only the standalone archive batch scenarios from `scala-services/`, use the JUnit runner through the build script.
+
+```sh
+CUCUMBER_FEATURES=classpath:cucumber/features/Archive.feature ./build.sh
+```
+
+The archive scenarios seed PostgreSQL directly. Each When invokes `ArchiveBatchRepositoryDefault.tick` without starting the polling loop or an HTTP server. Management and retention checks are separate in `ArchiveAdministration.feature`.
 
 ### Functional-test coverage
 
@@ -333,7 +349,7 @@ After a baseline change, old volumes can fail Flyway validation. Use a fresh Com
 
 ## Callback service
 
-The functional build runs `Receiver.feature`, `Callback.feature`, `Policy.feature` and `Scheduler.feature`. It stores the callback without contacting the destination. The previous root command `bash scripts/check-callback.sh` delegates to `scala-services/build.sh`.
+The active functional checks cover `Receiver.feature`, `Callback.feature`, `Policy.feature`, `Scheduler.feature`, `RetryLifecycle.feature` and `Archive.feature`. It stores the callback without contacting the destination. The previous root command `bash scripts/check-callback.sh` delegates to `scala-services/build.sh`.
 
 For manual use from `scala-services/` after building, run `docker compose up -d --wait management` with a fresh Compose project. Users supply an HTTP or HTTPS URL in each callback definition. Send `POST /management/callbacks` with `Content-Type: application/json; version=1.0` and `Accept: application/json`. Expect HTTP 201 with an ID and a callback object. Rebuild the receiver before using it with this revised V001.
 

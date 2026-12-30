@@ -2,15 +2,29 @@
 
 **Current milestone — MS35 · API-first integration and documentation · verified locally**
 
-**Next action —** Check the API contracts job on the next push. The MS21.4 AWS pilot remains live and billable.
+**Next action —** Check the MS35 API contracts job on the next push. The MS21.4 AWS pilot remains live and billable.
 
 [Feature tracker](docs/FEATURE_TRACKER.md) · [Local setup](README.md) · [Design notes](.tmp/brainstorming.md) · [Shared design discussion](https://chatgpt.com/share/6b2e1a18-0d40-83ea-82a1-194566ac215e)
+
+**2026-12-30 · RA-038 management integration** — Added opt-in EventBridge schedule administration and asynchronous Lambda dispatch for committed manual runs. The console supports pause and resume. The standalone worker honors paused schedules via V001. Smithy, archive, management and Cucumber modules compiled. Fresh PostgreSQL 16 and Floci 2.7.0 passed 11 scheduling and management scenarios plus two targeted failure scenarios through JUnit. All 82 default scenarios passed. OpenAPI and Postman checks verified 63 routes. The console built in a clean temporary npm install. No browser or live AWS verification. MS35 remains current. Next archive action is CDK configuration and end-to-end AWS verification.
+
+**2026-12-30 · RA-038 archive Lambda** — Packaged the Java 21 handler from archive-service. Archive and cucumber test modules compiled and standalone staging passed. All three JUnit scenarios in ArchiveSchedule.feature passed with Floci 2.7.0 and fresh PostgreSQL 16 via `./build.sh --archive-lambda`. Scheduled delivery archived one attempt and publication with SUCCESS preserved, disabling blocked the next run for 70 seconds, and enabling a disabled schedule triggered archiving. All 82 default scenarios passed separately. MS35 remains current. Next archive work is management schedule control and manual dispatch before switching CDK from polling to Lambda. No AWS deployment.
+
+**2026-12-30 · RA-027 and RA-038 test infrastructure** — Functional Compose runs PostgreSQL 16 and Floci 2.7.0 only. The initial runner discovered paused features and was stopped. Explicit JUnit defaults now select the five approved features. All 82 scenarios passed through build.sh, including delivery to Floci SQS. The scheduled Lambda probe passed on the same Compose definitions with a Docker socket override. A disposable local demo started the modules, Kafka, PostgreSQL and Floci. Console and Floci health checks passed. MS35 remains current. Next archive step is to test a bounded archive handler.
+
+**2026-12-30 · RA-038 local experiment** — [Floci probe](scala-services/floci-poc/README.md) passed on ARM64. Floci 2.7.0 scheduled a Scala 3.10.1 Java 21 Lambda every minute. PostgreSQL 17 recorded a row at 05:02:25 UTC, no additional rows for 75 seconds disabled and a second row at 05:03:43 UTC after resume. The default build discovered paused features and was stopped. With CUCUMBER_FEATURES restricted to the five approved features, all 81 scenarios passed. MS35 remains current. Next archive step is to agree on scheduling defaults and test the bounded archive handler. No AWS deployment.
+
+**2026-12-29 · Archive planning (RA-038, RA-039)** — First release decisions are a global policy and Level 1 deletion of archived attempts and outbox rows. Keep transaction identity, resolved state, archive markers and audit history. Scope all operations by service, group and UUID. Defer policy overrides. Next archive step is to test schedule creation, edits, pause, resume and delivery to a Scala Lambda against PostgreSQL in an isolated local setup. [Floci Scheduler](https://floci.io/floci/services/scheduler/) and [Lambda](https://floci.io/floci/services/lambda/) documentation reviewed only. Cucumber integration remains undecided. Retention defaults remain open. [Issue #3](https://github.com/saadkhantechion/retryagain/issues/3) records the decision to report on retained data only, without lifetime statistics. MS35 remains current.
 
 **2026-12-29 · Scala module maintenance** — All seven runnable modules now use the `-service` suffix and camelCase sbt IDs ending in `Service`. Each compiled and staged with its existing launcher. The five approved JUnit Cucumber features passed all 81 scenarios on fresh PostgreSQL. After removing the empty `persistence` project, the unused policy traits and the migrator’s domain and ScalikeJDBC dependencies, both affected services compiled from clean outputs and all 81 scenarios passed again. The MS35 next action is unchanged.
 
 **2026-12-29 · Common packages** — Grouped the 62 production files into 14 packages and moved `TestAccess` to `common.access`. All affected modules compiled and the five approved JUnit Cucumber features passed on fresh PostgreSQL. Bulk operation extraction and moving `RetryTiming` to domain remain separate follow-ups.
 
 **2026-12-29 · Shared module consolidation** — Moved callback transport, contracts, domain and messaging into `common` with unchanged package names. All seven services compiled. The messaging unit test and 81 approved scenarios passed. The MS35 next action is unchanged.
+
+**2026-12-29 · MS16 archive worker extraction** — Moved archive jobs into `archive-service`. Management owns the authenticated archive administration routes and stores requests in PostgreSQL. The standalone worker polls the database independently with no HTTP endpoints or service-to-service calls. The scheduler owns payload retention. The affected modules compiled, 81 active scenarios and 36 CDK tests passed, and a fresh Compose deployment verified manual processing and a scheduled run with management stopped, without duplicate history. The worker scenarios were subsequently migrated to direct repository calls. No AWS deployment was performed.
+
+**2026-12-29 · MS16 archive batch tests** — All 16 worker scenarios in `Archive.feature` passed on fresh PostgreSQL alongside the 81 existing scenarios through the JUnit runner. Given fixtures seed previously committed batches and each When calls `ArchiveBatchRepositoryDefault.tick` directly. The management and retention scenarios are preserved in `ArchiveAdministration.feature` and remain paused.
 
 ## What we are building
 
@@ -24,7 +38,7 @@ Use [brainstorming.md](.tmp/brainstorming.md) as the design reference. The final
 
 | Milestones | Where the work belongs |
 | --- | --- |
-| MS01–02 | `smithydef`, `receiver-service`, `common`, `migrator-service` and `acceptance-tests` implement and verify ingestion. |
+| MS01–02 | `smithydef`, `receiver-service`, `common`, `migrator-service` and `cucumber-tests` implement and verify ingestion. |
 | MS03–04, MS09–11 | Implement policy administration in `management` using the shared contracts and persistence layer. |
 | MS05–08 | Implement scheduling and execution in `scheduler-service` and `executor-service` using `retryagain.messaging` in `common`. Schedule from metadata, send versioned references through Kafka and load payloads in the executor. |
 | MS13–15 | Package the standalone migrator and the prerequisite and runtime CDK apps. |
@@ -364,7 +378,7 @@ All 359 sequential JUnit Cucumber scenarios passed, including 30 new CallbackSec
 
 ### MS28 · Transaction reliability and concurrency
 
-The existing receiver and PostgreSQL transaction logic passed all 12 new [receiver reliability scenarios](scala-services/acceptance-tests/src/test/resources/cucumber/features/ReceiverReliability.feature). The complete sequential JUnit Cucumber suite passed 371 scenarios. Each race starts independent HTTP exchanges against one in-memory app. Separate batches replace the registry and Hikari pool while retaining the database. Tests cover competing registrations, conflict handling, concurrent acknowledgments, service and group isolation, and replay after resolution.
+The existing receiver and PostgreSQL transaction logic passed all 12 new [receiver reliability scenarios](scala-services/cucumber-tests/src/test/resources/cucumber/features/ReceiverReliability.feature). The complete sequential JUnit Cucumber suite passed 371 scenarios. Each race starts independent HTTP exchanges against one in-memory app. Separate batches replace the registry and Hikari pool while retaining the database. Tests cover competing registrations, conflict handling, concurrent acknowledgments, service and group isolation, and replay after resolution.
 
 The isolated Docker recovery check restarted the receiver, scheduler and executor. Replaying the two original failures returned RESOLVED and repeating success preserved the initial timestamp, revision and attempt count. Kafka replay produced no additional callbacks. This closes the remaining MS02 verification work.
 

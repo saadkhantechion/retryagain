@@ -48,7 +48,7 @@ This is logical redaction in PostgreSQL. Configure retention of backups, WAL, Ka
 
 ## Archive jobs
 
-Open **Archives** using an operator token with retryagain.manage. Jobs run in the management service.
+Open **Archives** using an operator token with retryagain.manage. The default standalone worker polls PostgreSQL for queued work and recurring schedules. With EventBridge enabled, management reads and writes the configured Scheduler schedule and invokes Lambda asynchronously for manual requests. Both modes keep run history in PostgreSQL.
 
 ### What moves
 
@@ -62,7 +62,7 @@ Archive entries, archived history and run records persist until the database is 
 
 ### Management API
 
-All paths start with `/management/archives`. Write requests with a body use `Content-Type: application/json; version=1.0`. The API accepts ageDays from 1 through 36500 and everyHours from 1 through 8760.
+All paths start with `/management/archives`. All POST and PUT requests, including pause and resume with an empty body, use `Content-Type: application/json; version=1.0`. The API accepts ageDays from 1 through 36500 and everyHours from 1 through 8760.
 
 | Method and suffix | Result |
 | --- | --- |
@@ -70,13 +70,24 @@ All paths start with `/management/archives`. Write requests with a body use `Con
 | GET /preview?ageDays=30 | Eligible transaction count and preview cutoff, without writes |
 | POST /runs with `{"ageDays":30}` | HTTP 202 with job ID and fixed cutoff, or 409 for an unfinished run |
 | PUT /schedule with `{"ageDays":30,"everyHours":24}` | Create or update the installation's single recurring schedule |
-| DELETE /schedule | HTTP 204. Leaves an accepted job running |
+| POST /schedule/pause | Retain settings and stop future dispatches. Returns the schedule with `paused=true` |
+| POST /schedule/resume | Enable the saved schedule. Returns the schedule with `paused=false` |
+| DELETE /schedule | HTTP 204. Remove the schedule. Already dispatched work may finish |
 
-The next scheduled occurrence is one interval after creation. Changing the interval resets the next occurrence. Changing only the age preserves it. A due schedule advances only when its job has been accepted. Missed intervals coalesce into one job. Disabling the schedule stops future runs.
+Editing a paused schedule keeps it paused. Pause and resume are idempotent and return 404 if the schedule is missing. Manual execution remains available while paused. The standalone worker starts one interval after initial setup and retains the next due time during a pause. It coalesces missed occurrences on resume. The optional `nextRun` is omitted while paused and in EventBridge mode.
+
+### EventBridge configuration
+
+Deploy the [archive Lambda](../scala-services/archive-service/README.md) and configure management with `ARCHIVE_EVENTBRIDGE=true`, `AWS_REGION`, `ARCHIVE_LAMBDA_ARN` and `ARCHIVE_SCHEDULER_ROLE_ARN`. The schedule defaults to `retryagain-archive` in the `default` group. Override these with `ARCHIVE_SCHEDULE_NAME` and `ARCHIVE_SCHEDULE_GROUP`. Use a dedicated schedule and stop the polling worker before switching. Existing database schedules are not migrated automatically.
+
+Management uses the AWS SDK to read, create, update and delete the named schedule, pass its execution role and invoke the archive function. The scheduler role invokes that same function. The API manages hourly rate expressions and supplies the selected age plus the scheduled timestamp in the target input. Scheduler controls the first dispatch and can fire immediately. Manual requests commit a run with the operator and cutoff before invoking the function with its run ID. HTTP 202 acknowledges dispatch. Check the run history for completion. A rejected dispatch marks a still-queued run failed.
+
 
 ### Execution and recovery
 
-The management service processes archive jobs in bounded batches. Accepted jobs continue when the browser closes.
+Start the `archive` container alongside management. It uses the application database credentials and needs no Kafka connection. The worker processes up to `ARCHIVE_BATCH_SIZE` records per poll (default 100, range 1–1000) and waits `ARCHIVE_POLL_INTERVAL` between polls (default 10 seconds). Closing the browser does not interrupt a run. If the worker is stopped, manual jobs stay queued and due schedules wait until it starts.
+
+For a development deployment from `scala-services/`, build with `sbt --server archiveService/Docker/publishLocal` and run `docker compose --profile archive up -d archive`. The full local stack starts it automatically.
 
 A process interruption rolls back the open transaction. The next worker resumes using the stored cutoff and previously committed entries. A detected batch error rolls back to a savepoint, records FAILED with a sanitized message and preserves earlier counts. Resolve the underlying problem and run the archive again. Already committed entries are skipped. Recurring schedules remain enabled. No worker is started by the in-memory HTTP test registry.
 

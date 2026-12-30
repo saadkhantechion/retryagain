@@ -6,7 +6,6 @@ import cats.effect.Resource
 import com.comcast.ip4s.*
 import com.typesafe.config.ConfigFactory
 import org.http4s.ember.server.EmberServerBuilder
-import retryagain.common.archive.ArchiveWorker
 import retryagain.common.database.DatabasePool
 import scala.concurrent.duration.*
 
@@ -17,11 +16,6 @@ object ManagementMain extends IOApp.Simple:
       pool     <- DatabasePool.resource(settings.getConfig("database"))
       registry = new ManagementRegistryDefault:
         override lazy val dataSource = pool
-      limit    = settings.getInt("archive.batch-size")
-      interval = settings.getDuration("archive.poll-interval").toMillis.millis
-      _ <- Resource.eval(IO(require(limit > 0 && limit <= 1000 && interval.toMillis > 0)))
-      worker = new ArchiveWorker(registry.archiveBatchRepository)
-      _ <- worker.run(limit, interval).background
       alertInterval = settings.getDuration("alerts.poll-interval").toMillis.millis
       _ <- Resource.eval(IO(require(alertInterval >= 1.second)))
       client <- Resource.fromAutoCloseable(

@@ -1,0 +1,27 @@
+name := "archive-service"
+
+enablePlugins(JavaAppPackaging, DockerPlugin)
+Compile / mainClass  := Some("retryagain.archive.ArchiveMain")
+Compile / run / fork := true
+executableScriptName := "retryagain-archive"
+Docker / packageName := executableScriptName.value
+Docker / version     := "local"
+dockerBaseImage      := "eclipse-temurin:21-jre"
+dockerUpdateLatest   := false
+
+libraryDependencies += "org.slf4j" % "slf4j-simple" % "2.0.17"
+
+lazy val lambdaZip = taskKey[File]("Package the archive Lambda")
+lambdaZip := Def.uncached {
+  val output = baseDirectory.value / "target" / "archive-lambda.zip"
+  IO.createDirectory(output.getParentFile)
+  val convert = fileConverter.value
+  val refs = (Runtime / dependencyClasspath).value.map(_.data) :+ (Compile / packageBin).value
+  val jars = refs.map(r => convert.toPath(r).toFile).distinctBy(_.getName)
+  // The archive path uses the database and Cats Effect, never Kafka or HTTP clients.
+  val runtime = Seq("archive-service_", "common_", "scala-", "scala3-", "cats-", "scalikejdbc",
+    "HikariCP-", "config-", "postgresql-", "slf4j-", "commons-", "checker-", "reactive-streams-",
+    "smithydef_", "smithy4s-", "jsoniter-", "alloy-")
+  IO.zip(jars.filter(f => runtime.exists(f.getName.startsWith)).map(f => f -> ("lib/" + f.getName)), output, None)
+  output
+}

@@ -8,7 +8,7 @@ workercompose up -d scheduler
 sleep 4
 workercompose stop kafka
 function workerquery() { workercompose exec -T -e PGOPTIONS=-csearch_path=retryagain db psql -U postgres -At -v ON_ERROR_STOP=1 "$@"; }
-awk '/"""/ {n++; next} n==1' acceptance-tests/src/test/resources/cucumber/features/SchedulerPolling.feature | workerquery
+awk '/"""/ {n++; next} n==1' cucumber-tests/src/test/resources/cucumber/features/SchedulerPolling.feature | workerquery
 workerquery -c "update retry_management set due=now() where state='PENDING'"
 for i in {1..30}; do
   if workercompose logs scheduler | grep 'Publication failed:' >/dev/null; then break; fi

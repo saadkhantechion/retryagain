@@ -12,14 +12,7 @@ import retryagain.common.apiclient.{
   ApiClientService,
   ApiClientServiceDefault
 }
-import retryagain.common.archive.{
-  ArchiveBatchRepository,
-  ArchiveBatchRepositoryDefault,
-  ArchiveRepository,
-  ArchiveRepositoryDefault,
-  ArchiveService,
-  ArchiveServiceDefault
-}
+import retryagain.management.archive.{ArchiveRepository, ArchiveRepositoryDefault, ArchiveService, ArchiveServiceDefault}
 import retryagain.common.callback.{
   CallbackConnections,
   CallbackRepository,
@@ -67,10 +60,15 @@ trait ManagementRegistryDefault extends ManagementRegistry with retryagain.commo
     override lazy val repository = self.directoryRepository
   override lazy val archiveRepository: ArchiveRepository = new ArchiveRepositoryDefault:
     override lazy val database = self.database
+  lazy val archiveSettings: com.typesafe.config.Config =
+    com.typesafe.config.ConfigFactory.load().getConfig("retryagain.management.archive")
+
   override lazy val archiveService: ArchiveService = new ArchiveServiceDefault:
     override lazy val repository = self.archiveRepository
-  override lazy val archiveBatchRepository: ArchiveBatchRepository = new ArchiveBatchRepositoryDefault:
-    override lazy val database = self.database
+    override lazy val remote = Option.when(self.archiveSettings.getBoolean("eventbridge")) {
+      new retryagain.management.archive.ArchiveEventBridgeDefault:
+        override lazy val settings = self.archiveSettings
+    }
 
   override lazy val callbackRepository: CallbackRepository = new CallbackRepositoryDefault:
     override lazy val database = self.database

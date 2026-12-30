@@ -30,6 +30,16 @@ services:
       KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
       KAFKA_LOG_DIRS: /var/lib/kafka/data
     volumes: ["kafka-data:/var/lib/kafka/data"]
+  archive:
+    image: retryagain-archive:local
+    profiles: [archive, management, console]
+    depends_on:
+      migrator:
+        condition: service_completed_successfully
+    environment:
+      POSTGRES_PASSWORD: demo
+      ARCHIVE_BATCH_SIZE: ${ARCHIVE_BATCH_SIZE:-100}
+      ARCHIVE_POLL_INTERVAL: ${ARCHIVE_POLL_INTERVAL:-10 seconds}
   scheduler:
     image: retryagain-scheduler:local
     profiles: [scheduler]
