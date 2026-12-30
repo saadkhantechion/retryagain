@@ -1,6 +1,6 @@
 # Parameter Store contract v1
 
-The prerequisite publishes parameters under /retryagain/<environment>/onprem/. Redeploy consumers after changing settings.
+Foundation publishes parameters under `/qtxl-${POD_NAME}-fdt/`. Runtime publishes routing under `/qtxl-${POD_NAME}-rt/`. Redeploy consumers after changing settings.
 
 | Group | Keys where applicable |
 | --- | --- |

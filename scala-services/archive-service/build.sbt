@@ -5,7 +5,7 @@ Compile / mainClass  := Some("retryagain.archive.ArchiveMain")
 Compile / run / fork := true
 executableScriptName := "retryagain-archive"
 Docker / packageName := executableScriptName.value
-Docker / version     := "local"
+Docker / version     := version.value
 dockerBaseImage      := "eclipse-temurin:21-jre"
 dockerUpdateLatest   := false
 
@@ -24,4 +24,17 @@ lambdaZip := Def.uncached {
     "smithydef_", "smithy4s-", "jsoniter-", "alloy-")
   IO.zip(jars.filter(f => runtime.exists(f.getName.startsWith)).map(f => f -> ("lib/" + f.getName)), output, None)
   output
+}
+
+// Compose runs the polling worker. AWS builds add a Java Lambda runtime stage.
+import com.typesafe.sbt.packager.docker.{Cmd, ExecCmd}
+dockerCommands ++= {
+  if (sys.env.get("ARCHIVE_LAMBDA_IMAGE").contains("true"))
+    Seq(
+      Cmd("FROM", "public.ecr.aws/lambda/java:21"),
+      Cmd("COPY", "--from=mainstage /opt/docker/lib/ /var/task/lib/"),
+      Cmd("COPY", "--from=mainstage /opt/docker/conf/postgres-ca.pem /opt/docker/conf/postgres-ca.pem"),
+      ExecCmd("CMD", "retryagain.archive.ArchiveLambda::handle")
+    )
+  else Seq.empty
 }

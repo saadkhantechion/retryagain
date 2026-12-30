@@ -1,38 +1,54 @@
-# RetryAgain CDK
+# RetryAgain platform deployment
 
-Two apps share a TypeScript workspace and common infrastructure code.
+One pod is an independent installation with two CloudFormation stacks. Deploy foundation first. Release services by updating runtime alone.
 
-| Directory | Make target prefix | Responsibility |
-| --- | --- | --- |
-| prerequisite | onprem-prerequisite | Independent network, database, Kafka and service resources |
-| runtime | onprem-runtime | Customer services, console storage and migration task |
+| App | Stack for POD_NAME=alpha | Resource example | Responsibility |
+| --- | --- | --- | --- |
+| foundation | qtxl-alpha-foundation | qtxl-alpha-fdt-postgres | VPC, PostgreSQL, Kafka, ECR, IAM, security groups and service logs |
+| runtime | qtxl-alpha-runtime | qtxl-alpha-rt-receiver | ECS services, image versions, console, identity, ingress, dashboard and standalone Flyway task |
 
-## Local verification
+Use a unique `POD_NAME` of 1–15 lowercase letters, digits or hyphens. Start with a letter, end with a letter or digit and avoid consecutive hyphens. Shared helpers in `common/` prefix physical names with `qtxl-${POD_NAME}-fdt-` or `qtxl-${POD_NAME}-rt-` and apply Name tags where supported. AWS-generated IDs and imported resources keep their identities. Runtime reads [Parameter Store values](runtime-contract/README.md) from its own foundation.
 
-From the repository root with Node 22 and Docker running, append `-synth` to any prefix. Tests and synthesis use Node 22 in Docker without AWS credentials. The first install needs npm registry access.
+## Configure and synthesize
+
+Use Node 22 and npm from the repository root. The wrapper installs pinned dependencies on first use. Both apps read [config.json](config.json).
+
+- `shared` sets AWS region, account label, optional bootstrap qualifier and tags. Set `protectData` to enable stack termination protection, snapshots and retention. Set `highAvailability` for three-zone validation, redundant NAT, Multi-AZ PostgreSQL with deletion protection and at least seven backup days, and replicated Kafka. Configure the corresponding sizes explicitly.
+- `foundation` defines the network, database and Kafka settings. Defaults create two zones, one NAT gateway, one PostgreSQL instance and one broker. These incur charges even with tasks stopped.
+- `runtime` sets service sizing, archive Lambda sizing, migration task, identity and ingress. CloudFront requires us-east-1. Replace the documentation CIDR with an approved public IPv4 /32. WAF blocks other clients. See [ingress options](MS21.md). Keep credentials in Secrets Manager and keep private settings out of commits.
+
+For a repeat deployment, recover the existing qualifier from the bootstrap stack’s Qualifier parameter and set `shared.aws.bootstrapQualifier`. Verify `runtime.ingress.allowedCidrs` against the approved viewer IP before deploying. The sample CIDR blocks real viewers.
 
 ```sh
+export POD_NAME=alpha
 make cdk-test
-make onprem-prerequisite-synth CONFIG=cdk/prerequisite/config/existing.example.json
-make onprem-runtime-synth ENV=prod
+make foundation-synth
+make runtime-synth VERSION=20261230_1430_a1b2c3d
 ```
 
-TypeScript compiles into `cdk/generated/dist/`. Review the assembly under `cdk/generated/cdk.out-<prefix>/`. Each new synth for the same prefix replaces the previous assembly.
+Inspect `cdk/generated/cdk.out-${POD_NAME}-{foundation,runtime}/`. Offline synthesis uses a sample account when AWS_ACCOUNT_ID is absent. Supply the real ID for account-bound inputs such as certificate ARNs.
 
-## Configuration and deployment
+## Deploy
 
-For an existing runtime profile, add `services.archive` from the matching example and set its image tag for the release. Deploy the prerequisite changes first to provision the archive repository and roles. Publish the archive image before starting the runtime. The archive task polls PostgreSQL and has no public endpoint or Kafka credentials.
+Select a bootstrapped account with AWS CLI credentials. Deployment resolves the account via STS and rejects a conflicting explicit ID. The wrapper verifies stack name, account and region before deploying.
 
-Copy the matching JSON profile to a private `*.local.json` file. ENV defaults to dev. CONFIG accepts absolute or repository-relative paths and takes precedence over ENV, including the environment in the file. Set aws.accountName for identification and tagging, aws.accountId as a 12-digit string and aws.region for the deployment target. Keep secrets in Secrets Manager and supply only references.
+```sh
+export AWS_ACCOUNT_ID=$(aws sts get-caller-identity --query Account --output text)
+make cdk-preflight
+make foundation-deploy
+# Verify Kafka readiness before rollout.
+make runtime-build
+# Substitute the VERSION printed by the build.
+make runtime-deploy VERSION=20261230_1430_a1b2c3d
+```
 
-For deployment use the same Make prefix with `-deploy CONFIG=/absolute/path/to/profile.local.json`. This requires host Node.js, AWS CLI credentials and a bootstrapped account and region. The wrapper rejects the example account, checks [STS caller identity](https://docs.aws.amazon.com/cli/latest/reference/sts/get-caller-identity.html) and verifies the single synthesized stack, region and account. Direct CDK CLI deployment bypasses the wrapper.
+The build uses UTC and the short Git SHA to tag all images once. It publishes immutable tags to ECR and prints VERSION after verification. See [runtime rollout](runtime.md) for automatic migrations, archive Lambda and service checks.
 
-
-Use the [runtime profile](runtime/config/dev.json) for sizing, images, identity and ingress. See [rollout](runtime.md).
+**Existing installations** — New stack names create separate installations. Renaming physical resources can require replacement. Review change sets, inventory existing resources, back up data and plan imports or migration before switching traffic. Never assume a new pod adopts the previous database or broker disks.
 
 ## Customer inputs
 
-Compare [created resources](prerequisite/config/prod.json) with [imported resources](prerequisite/config/existing.example.json). Replace each network, postgres or kafka object independently.
+Set `mode` to `existing` independently for network, postgres or kafka and supply the matching fields in [the schema](common/config.ts). Remove create-only fields.
 
 - Existing VPCs require ordered zone, subnet and route table IDs. Verify routing, DNS and available addresses.
 - Existing PostgreSQL requires endpoint details and separate migration and application login references.
@@ -40,36 +56,16 @@ Compare [created resources](prerequisite/config/prod.json) with [imported resour
 
 Imports leave the existing database, Kafka and VPC routing configuration under customer control. The stack creates security groups in the selected VPC. When mixing a new VPC with existing endpoints, arrange private connectivity, DNS and ingress rules separately. Keep credentials in the deployment region and account. Customer-managed encryption keys need appropriate key policies and scoped decrypt grants before use. Verify access before runtime rollout.
 
-## Created resources
-
-| Setting | dev | prod |
-| --- | --- | --- |
-| Availability zones | 2 | 3 |
-| NAT gateways | 1 | 3 |
-| PostgreSQL 16 | db.t4g.micro, 20 GiB, single AZ | db.t4g.medium, 100 GiB, Multi-AZ |
-| Automated backup retention | 1 day | 14 days |
-| Kafka hosts | 1 t3.small | 3 m6i.large across 3 zones |
-| Encrypted broker data per host | 30 GiB gp3 | 200 GiB gp3 |
-| Component log retention | 1 week | 3 months |
-
-These are initial sizing assumptions for validation. The generated VPC uses 10.42.0.0/16. Each zone has public, private egress and isolated data subnets. Run tasks without public IPs. Service and worker groups can reach the generated database on 5432. The workers can reach broker port 9094. Broker-to-broker traffic also uses 9095. The stack creates no public API ingress. Review default outbound access for customer callback and identity-provider requirements before rollout.
-
 ## Database and credentials
 
-New RDS instances enforce TLS and use [RDS-managed owner credentials](https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/rds-secrets-manager.html). The owner secret is excluded from all application and migration execution roles. The generated login secrets contain username and password. Generating secrets does not create PostgreSQL users or grant SQL privileges.
-
-Provision database roles before running Flyway. Grant ra_migrator permission to create the retryagain schema and apply distribution/grants.sql for ra_app after migration.
+New RDS instances enforce TLS and use [RDS-managed owner credentials](https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/rds-secrets-manager.html). The owner secret is excluded from all application and migration execution roles. A private setup task uses a dedicated execution role to create missing logins. A standalone Flyway task connects as ra_migrator and applies ra_app grants after successful migration. Imported databases require customer-managed logins and grants. Both cases run Flyway before ECS services or archive Lambda roll out.
 
 ## Kafka hosting
 
-Both stages use self-managed EC2 infrastructure for the internal execution topic. Customer callback clusters remain independently configured. Each private Amazon Linux 2023 host uses IMDSv2, an encrypted root disk, a separately attached encrypted data volume, private DNS, an SSM instance profile and an EC2 status alarm. Connect alarm notifications separately. The BrokerAmi parameter resolves an SSM AMI path. Pin a tested image parameter before production updates and review replacements one host at a time.
+The default uses self-managed EC2 infrastructure for the internal execution topic. Customer callback clusters remain independently configured. Each private Amazon Linux 2023 host uses IMDSv2, an encrypted root disk, a separately attached encrypted data volume, private DNS, an SSM instance profile and an EC2 status alarm. Connect alarm notifications separately. The BrokerAmi parameter resolves an SSM AMI path. Pin a tested image parameter before production updates and review replacements one host at a time.
 
 [Kafka operations and acceptance checks](kafka.md) cover the systemd bootstrap, authenticated KRaft quorum, topic ACLs, CloudWatch readiness, disk reuse and manual certificate rotation. Run `make kafka-test` for isolated development and production topology tests. Verify AWS connectivity, EBS attachment and recovery in an approved account before rollout. Imported Kafka credentials must include username, password and ca as described in the runbook.
 
 ## Cost and teardown
 
-Budget for running RDS and EC2 instances, NAT hours and processed data, public IPv4 addresses, EBS, private DNS, logs, alarms, secrets, ECR storage, backups and cross-zone traffic. Production adds redundant compute and NAT. Use the chosen region and traffic assumptions in the [AWS Pricing Calculator](https://calculator.aws/) before deployment. Stopping application tasks leaves these costs in place.
-
-Remove dependent runtime services before tearing down prerequisites. Dev is disposable. Deleting the dev stack removes its database, generated secrets, broker disks, log groups and repositories, including images. Back up any needed data first.
-
-Production enables stack termination protection and RDS deletion protection. Before an approved teardown, stop writes, verify restorable backups and record volume IDs, secret references and network mappings. Plan RDS protection changes explicitly. A permitted database deletion requests a final snapshot. Production retains broker data volumes, generated login secrets, log groups and repositories. RDS manages its own owner secret lifecycle. Retained resources and snapshots can continue to incur charges and require deliberate recovery or disposal. Recreating the stack does not automatically adopt them. Imported endpoints remain in place.
+Remove runtime before foundation after validating backups. With protection disabled, deletion can destroy the database, broker disks, repositories, logs and secrets. Inventory retained Cognito pools, snapshots and other retained resources for continuing charges.

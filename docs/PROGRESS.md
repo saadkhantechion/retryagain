@@ -2,9 +2,17 @@
 
 **Current milestone — MS35 · API-first integration and documentation · verified locally**
 
-**Next action —** Check the MS35 API contracts job on the next push. The MS21.4 AWS pilot remains live and billable.
+**Next action —** Check the MS35 API contracts job on the next push. Review the live, billable validation pod and arrange operator access before the authenticated smoke test.
 
-[Feature tracker](docs/FEATURE_TRACKER.md) · [Local setup](README.md) · [Design notes](.tmp/brainstorming.md) · [Shared design discussion](https://chatgpt.com/share/6b2e1a18-0d40-83ea-82a1-194566ac215e)
+**2026-12-30 · RA-007, RA-036, RA-038 · Versioned runtime rollout** — MS35 remains current. Removed the prior validation stacks and deployed 129 foundation and 76 runtime resources in us-east-1. Published six immutable images as `20261230_0739_55a886d` from the working tree. Database setup and Flyway V001 exited 0 before startup. Four ECS services reached 1/1 on the selected version. The Lambda container processed a test invocation. Verified the restricted CloudFront console, assets and login (200), Cognito redirects and unauthenticated dashboard (401). No operator was created. The prior pool and uploader logs were retained. The CLI status checker failed after stack creation, then passed independently after fixing its output format. No second rollout.
+
+All 41 CDK tests and 82 approved JUnit scenarios passed. A local PostgreSQL test repeated bootstrap and migration and verified restricted grants. The Lambda image completed a local scheduled run. The live Kafka broker required the documented one-use volume permit and a bootstrap fix for cluster IDs beginning with a hyphen. Applied the same script fix on the broker and verified the topic and local restart test. Restore the deployed bootstrap qualifier and approved CIDR before future deployments. Next, verify authenticated use and configure scheduling if required.
+
+**2026-12-30 · RA-007 · [CDK pod deployment](https://github.com/saadkhantechion/retryagain/issues/7)** — MS35 remains current. Both validation stacks reached CREATE_COMPLETE in us-east-1. All 127 foundation and 57 runtime resources matched the synthesized logical IDs and types. The foundation wrapper exited with an error after deployment during a local edit. CloudFormation confirmed success and a fresh synthesis matched byte for byte. Verified private encrypted PostgreSQL, the new broker disk and one-time XFS initialization, three Kafka partitions, both alarms OK, internal ALB and deployed CloudFront with a single approved /32. All 39 CDK tests passed. Five services are paused. No application images, grants or migrations were deployed. Restore the existing bootstrap qualifier and approved CIDR in config.json before redeploying. Follow the [runtime rollout](../cdk/runtime.md) for application validation.
+
+**2026-12-30 · RA-003 local startup** — Confirmed that the saved V001 predates the archive pause column. Preserved the original volumes and verified a fresh install under a separate Compose project. The Scala build passed and the demo callback returned HTTP 204 with SUCCESS. MS35 and its next action are unchanged.
+
+[Feature tracker](FEATURE_TRACKER.md) · [Local setup](../README.md) · [Design notes](../.tmp/brainstorming.md) · [Shared design discussion](https://chatgpt.com/share/6b2e1a18-0d40-83ea-82a1-194566ac215e)
 
 **2026-12-30 · RA-038 management integration** — Added opt-in EventBridge schedule administration and asynchronous Lambda dispatch for committed manual runs. The console supports pause and resume. The standalone worker honors paused schedules via V001. Smithy, archive, management and Cucumber modules compiled. Fresh PostgreSQL 16 and Floci 2.7.0 passed 11 scheduling and management scenarios plus two targeted failure scenarios through JUnit. All 82 default scenarios passed. OpenAPI and Postman checks verified 63 routes. The console built in a clean temporary npm install. No browser or live AWS verification. MS35 remains current. Next archive action is CDK configuration and end-to-end AWS verification.
 
@@ -12,7 +20,7 @@
 
 **2026-12-30 · RA-027 and RA-038 test infrastructure** — Functional Compose runs PostgreSQL 16 and Floci 2.7.0 only. The initial runner discovered paused features and was stopped. Explicit JUnit defaults now select the five approved features. All 82 scenarios passed through build.sh, including delivery to Floci SQS. The scheduled Lambda probe passed on the same Compose definitions with a Docker socket override. A disposable local demo started the modules, Kafka, PostgreSQL and Floci. Console and Floci health checks passed. MS35 remains current. Next archive step is to test a bounded archive handler.
 
-**2026-12-30 · RA-038 local experiment** — [Floci probe](scala-services/floci-poc/README.md) passed on ARM64. Floci 2.7.0 scheduled a Scala 3.10.1 Java 21 Lambda every minute. PostgreSQL 17 recorded a row at 05:02:25 UTC, no additional rows for 75 seconds disabled and a second row at 05:03:43 UTC after resume. The default build discovered paused features and was stopped. With CUCUMBER_FEATURES restricted to the five approved features, all 81 scenarios passed. MS35 remains current. Next archive step is to agree on scheduling defaults and test the bounded archive handler. No AWS deployment.
+**2026-12-30 · RA-038 local experiment** — [Floci probe](../scala-services/floci-poc/README.md) passed on ARM64. Floci 2.7.0 scheduled a Scala 3.10.1 Java 21 Lambda every minute. PostgreSQL 17 recorded a row at 05:02:25 UTC, no additional rows for 75 seconds disabled and a second row at 05:03:43 UTC after resume. The default build discovered paused features and was stopped. With CUCUMBER_FEATURES restricted to the five approved features, all 81 scenarios passed. MS35 remains current. Next archive step is to agree on scheduling defaults and test the bounded archive handler. No AWS deployment.
 
 **2026-12-29 · Archive planning (RA-038, RA-039)** — First release decisions are a global policy and Level 1 deletion of archived attempts and outbox rows. Keep transaction identity, resolved state, archive markers and audit history. Scope all operations by service, group and UUID. Defer policy overrides. Next archive step is to test schedule creation, edits, pause, resume and delivery to a Scala Lambda against PostgreSQL in an isolated local setup. [Floci Scheduler](https://floci.io/floci/services/scheduler/) and [Lambda](https://floci.io/floci/services/lambda/) documentation reviewed only. Cucumber integration remains undecided. Retention defaults remain open. [Issue #3](https://github.com/saadkhantechion/retryagain/issues/3) records the decision to report on retained data only, without lifetime statistics. MS35 remains current.
 
@@ -34,7 +42,7 @@ We will use Scala 3, Cats Effect, FS2, Smithy4s, http4s, ScalikeJDBC, PostgreSQL
 
 ## Implementation layout
 
-Use [brainstorming.md](.tmp/brainstorming.md) as the design reference. The final directory layout in those notes supersedes the earlier proposal for `modules/` and `infra/`. Keep SDKMAN configuration at the root and Compose files and build.sh under scala-services/.
+Use [brainstorming.md](../.tmp/brainstorming.md) as the design reference. The final directory layout in those notes supersedes the earlier proposal for `modules/` and `infra/`. Keep SDKMAN configuration at the root and Compose files and build.sh under scala-services/.
 
 | Milestones | Where the work belongs |
 | --- | --- |
@@ -43,7 +51,7 @@ Use [brainstorming.md](.tmp/brainstorming.md) as the design reference. The final
 | MS05–08 | Implement scheduling and execution in `scheduler-service` and `executor-service` using `retryagain.messaging` in `common`. Schedule from metadata, send versioned references through Kafka and load payloads in the executor. |
 | MS13–15 | Package the standalone migrator and the prerequisite and runtime CDK apps. |
 
-See the [module guide](README.md#scala-modules) for the current implementation boundaries.
+See the [module guide](../README.md#scala-modules) for the current implementation boundaries.
 
 ## Local recovery loop
 
@@ -66,7 +74,7 @@ See the [module guide](README.md#scala-modules) for the current implementation b
 | MS07 | Complete | Callback execution and history · RA-006 | Dispatch via HTTP POST, Kinesis or customer Kafka after checking scope, revision and status. Reject duplicate or stale attempts. Record outcome and timing. Release database connections before HTTP calls or waits. |
 | MS08 | Complete | End-to-end recovery · RA-006 | A synthetic service fails, receives a callback and reports SUCCESS. HTTP 2xx alone never resolves it. Test success before dispatch, during delivery and after restart, plus timeout, exhaustion and expiry. |
 
-**MS08 recovery demo** — Run [make recovery-demo](README.md#recovery-demo) from the project root to inspect attempt history and verify replay.
+**MS08 recovery demo** — Run [make recovery-demo](../README.md#recovery-demo) from the project root to inspect attempt history and verify replay.
 
 ## Operator MVP
 
@@ -80,48 +88,48 @@ See the [module guide](README.md#scala-modules) for the current implementation b
 
 | ID | Status | Deliverable | Acceptance criteria |
 | --- | --- | --- | --- |
-| MS12 | Complete | [Operational readiness](docs/operational-readiness.md) · RA-010 | Demonstrate lag, callback failures and exhaustion in metrics and alerts. Run a repeatable load and restart exercise and publish measured results and recovery instructions. |
-| MS12A | Local verified, external validation pending | [API client management](docs/authentication.md) · RA-013 | Provision and rotate clients, audit access, verify issuer key rotation, denial across services and successful renewal across policies. Support customer-owned identity providers. |
-| MS13 | Complete · locally verified | [CDK prerequisite stack](cdk/README.md) · RA-007 | Synthesize and validate customer-owned networking, PostgreSQL, Kafka, secrets and runtime permissions. Document existing-resource inputs, costs and data retention on teardown. |
+| MS12 | Complete | [Operational readiness](operational-readiness.md) · RA-010 | Demonstrate lag, callback failures and exhaustion in metrics and alerts. Run a repeatable load and restart exercise and publish measured results and recovery instructions. |
+| MS12A | Local verified, external validation pending | [API client management](authentication.md) · RA-013 | Provision and rotate clients, audit access, verify issuer key rotation, denial across services and successful renewal across policies. Support customer-owned identity providers. |
+| MS13 | Complete · locally verified | [CDK prerequisite stack](../cdk/README.md) · RA-007 | Synthesize and validate customer-owned networking, PostgreSQL, Kafka, secrets and runtime permissions. Document existing-resource inputs, costs and data retention on teardown. |
 | MS13.1 | Locally verified | CDK configuration · RA-007 | Validate two independent OnPrem apps and JSON profiles. |
-| MS13.3 | Locally verified · AWS pending | [Kafka on EC2](cdk/kafka.md) · RA-007 | Verify private connectivity, authentication, broker replacement, recovery and teardown for AWS development and production. |
-| MS14 | Locally verified · AWS pending | [Runtime deployment](cdk/runtime.md) · RA-007 | Publish immutable images, deploy the consoles and Fargate services, and run Flyway independently. Verify MS08 recovery, health, logs, scaling and rollback in an approved AWS account. |
+| MS13.3 | Locally verified · AWS pending | [Kafka on EC2](../cdk/kafka.md) · RA-007 | Verify private connectivity, authentication, broker replacement, recovery and teardown for AWS development and production. |
+| MS14 | Locally verified · AWS pending | [Runtime deployment](../cdk/runtime.md) · RA-007 | Publish immutable images, deploy the consoles and Fargate services, and run Flyway independently. Verify MS08 recovery, health, logs, scaling and rollback in an approved AWS account. |
 | MS14.1 | Locally verified | Dashboards · RA-007 | Verify the CloudWatch dashboard in the installed environment. |
-| MS15 | Local candidate verified · release review pending | [Distribution and upgrades](distribution/README.md) · RA-007 | Verify fresh install, skipped-release migration, backup and restore. Check redistribution licenses, versioned artifacts and customer instructions for Compose and AWS. |
-| MS16 | Complete · locally verified | [Archive jobs](docs/ACCESS_AND_RETENTION.md#archive-jobs) · RA-015 | Let administrators run an archive job immediately or schedule recurring runs in retry-console. Verify age selection and safe retries. |
+| MS15 | Local candidate verified · release review pending | [Distribution and upgrades](../distribution/README.md) · RA-007 | Verify fresh install, skipped-release migration, backup and restore. Check redistribution licenses, versioned artifacts and customer instructions for Compose and AWS. |
+| MS16 | Complete · locally verified | [Archive jobs](ACCESS_AND_RETENTION.md#archive-jobs) · RA-015 | Let administrators run an archive job immediately or schedule recurring runs in retry-console. Verify age selection and safe retries. |
 | MS17 | Locally verified | Configuration history · RA-016 | Preserve retry settings and inspect callback and policy revisions. |
 | MS18 | Locally verified | User roles · RA-017 | Manage viewer, operator and administrator access. |
 | MS19 | Locally verified · live review pending | Cognito · RA-018 | Verify dedicated console login in a live pool. |
-| MS21 | High · Live verification pending | [Live AWS OnPrem deployment](cdk/MS21.md) · RA-019 | Prove an independent customer installation, retry lifecycle, recovery and teardown. |
-| MS21.1 | Locally verified | [OnPrem ingress](cdk/MS21.md) · RA-020 | CloudFront with WAF, internal and public ALBs, generated console URL and optional Cognito client. |
-| MS21.2 | Bootstrap live · profiles verified | [OnPrem pilot configuration](cdk/MS21.md) · RA-021 | Isolated toolkit, private profiles, Cognito MFA and service-bound machine tokens. |
-| MS21.3 | Live · verified | [OnPrem prerequisites](cdk/MS21.md) · RA-022 | Deploy and verify isolated networking, RDS, Kafka and ECR. |
-| MS21.4 | Live · verified | [Application runtime](cdk/MS21.md#ms214--runtime-deployment) · RA-036 | Six Fargate services, migration, Cognito and CloudFront access. |
-| MS22 | Locally verified | [Standalone installation](docs/CONSOLE.md) · RA-023 | Run the full retry loop and inspect no-op history without external infrastructure. |
-| MS23.1 | Locally verified | [Overview filters](docs/CONSOLE.md#bulk-retry) · RA-024 | Time ranges, failure codes and attempt bounds. |
-| MS23.2 | Locally verified | [Bulk preview](docs/RECOVERY_OPERATIONS.md#bulk-retry) · RA-024 | Select rows, a page or all matches and freeze eligible revisions. |
-| MS23.3 | Locally verified | [Bulk confirmation](docs/RECOVERY_OPERATIONS.md#bulk-retry) · RA-024 | Expedite pending work, grant exhausted work one additional attempt and audit the shared reason. |
+| MS21 | High · Live verification pending | [Live AWS OnPrem deployment](../cdk/MS21.md) · RA-019 | Prove an independent customer installation, retry lifecycle, recovery and teardown. |
+| MS21.1 | Locally verified | [OnPrem ingress](../cdk/MS21.md) · RA-020 | CloudFront with WAF, internal and public ALBs, generated console URL and optional Cognito client. |
+| MS21.2 | Bootstrap live · profiles verified | [OnPrem pilot configuration](../cdk/MS21.md) · RA-021 | Isolated toolkit, private profiles, Cognito MFA and service-bound machine tokens. |
+| MS21.3 | Live · verified | [OnPrem prerequisites](../cdk/MS21.md) · RA-022 | Deploy and verify isolated networking, RDS, Kafka and ECR. |
+| MS21.4 | Live · verified | [Application runtime](../cdk/MS21.md#ms214--runtime-deployment) · RA-036 | Six Fargate services, migration, Cognito and CloudFront access. |
+| MS22 | Locally verified | [Standalone installation](CONSOLE.md) · RA-023 | Run the full retry loop and inspect no-op history without external infrastructure. |
+| MS23.1 | Locally verified | [Overview filters](CONSOLE.md#bulk-retry) · RA-024 | Time ranges, failure codes and attempt bounds. |
+| MS23.2 | Locally verified | [Bulk preview](RECOVERY_OPERATIONS.md#bulk-retry) · RA-024 | Select rows, a page or all matches and freeze eligible revisions. |
+| MS23.3 | Locally verified | [Bulk confirmation](RECOVERY_OPERATIONS.md#bulk-retry) · RA-024 | Expedite pending work, grant exhausted work one additional attempt and audit the shared reason. |
 | MS23.4 | Continued in MS25.3 | Bulk operation history | Browse operations and inspect their results. |
 | MS23.5 | Batching in MS25.4, expiry in MS31 | Large batches and expiry overrides | Add throttling, configurable batches and explicit expiry handling. |
-| MS24.1 | Locally verified | [Kafka receiver](docs/KAFKA_INGRESS.md) · RA-025 | Consume the existing transaction envelope with FS2 Kafka and shared registration logic. |
-| MS24.2 | Locally verified | [Consumer recovery](docs/KAFKA_INGRESS.md#failure-handling) · RA-025 | Commit after storage or DLQ acknowledgment. Bound unknown SUCCESS retries. |
-| MS24.3 | Locally verified | [Topic mapping](docs/KAFKA_INGRESS.md#topics-configuration-and-access) · RA-025 | Dedicated service topics and sender-authorized publishing. Broker ACLs are deployment configuration. |
-| MS24.4 | Locally verified | [Console and Docker](docs/KAFKA_INGRESS.md#local-walkthrough) · RA-025 | Choose synchronous HTTP or asynchronous Kafka submission. |
+| MS24.1 | Locally verified | [Kafka receiver](KAFKA_INGRESS.md) · RA-025 | Consume the existing transaction envelope with FS2 Kafka and shared registration logic. |
+| MS24.2 | Locally verified | [Consumer recovery](KAFKA_INGRESS.md#failure-handling) · RA-025 | Commit after storage or DLQ acknowledgment. Bound unknown SUCCESS retries. |
+| MS24.3 | Locally verified | [Topic mapping](KAFKA_INGRESS.md#topics-configuration-and-access) · RA-025 | Dedicated service topics and sender-authorized publishing. Broker ACLs are deployment configuration. |
+| MS24.4 | Locally verified | [Console and Docker](KAFKA_INGRESS.md#local-walkthrough) · RA-025 | Choose synchronous HTTP or asynchronous Kafka submission. |
 | MS25.1 | Locally verified · RA-026 | Asynchronous bulk requests | Operation contract, item snapshots and transactional outbox. |
 | MS25.2 | Locally verified · RA-026 | Bulk retry consumer | Resume work and process batches idempotently. |
 | MS25.3 | Locally verified · RA-026 | Operation history | Progress and results for MS23.4. |
 | MS25.4 | Locally verified · RA-026 | Batch controls | Throttling, pause, resume and cancellation. Track expiry overrides in MS31. |
 | MS25.5 | Locally verified · RA-026 | DLQ operations | Inspect rejected messages and control reprocessing. |
 | MS26 | Locally verified · RA-027 | Callback destinations | Direct Kafka brokers, existing aliases and standard and FIFO SQS and SNS. |
-| MS27 | Locally verified · High · RA-028 | [Callback authentication and connectivity](docs/CALLBACK_AUTH.md) | Manage reference assignments, HTTP authentication, Kafka SASL and certificates, AWS roles and endpoint overrides, and read-only probes. |
-| MS28 | Locally verified · High · RA-029 | [Transaction reliability and concurrency](README.md#receiver-replay-and-concurrency) | Verified restart, concurrent registration and success, and identical UUIDs across service and group boundaries. |
-| MS29 | Locally verified · RA-030 | [Advanced retry policies](docs/CALLBACKS_AND_POLICIES.md#advanced-retry-policies) | Custom retry sequences, business calendars and manual-only policies. |
-| MS30 | Locally verified · RA-031 | [Alerting and notifications](docs/ALERTS.md) | Route operational alerts and escalate unresolved failures. |
+| MS27 | Locally verified · High · RA-028 | [Callback authentication and connectivity](CALLBACK_AUTH.md) | Manage reference assignments, HTTP authentication, Kafka SASL and certificates, AWS roles and endpoint overrides, and read-only probes. |
+| MS28 | Locally verified · High · RA-029 | [Transaction reliability and concurrency](../README.md#receiver-replay-and-concurrency) | Verified restart, concurrent registration and success, and identical UUIDs across service and group boundaries. |
+| MS29 | Locally verified · RA-030 | [Advanced retry policies](CALLBACKS_AND_POLICIES.md#advanced-retry-policies) | Custom retry sequences, business calendars and manual-only policies. |
+| MS30 | Locally verified · RA-031 | [Alerting and notifications](ALERTS.md) | Route operational alerts and escalate unresolved failures. |
 | MS31 | Locally verified · RA-032 | Quarantine and manual intervention | Quarantine, controlled release and audited expiry overrides from MS25.4. |
 | MS32 | Locally verified · RA-033 | Analytics and recovery reports | Report outcomes, time to recovery and retry trends. |
-| MS33 | Locally verified · RA-034 | [Performance and scalability](docs/PERFORMANCE.md) | Load-test ingestion, scheduling and bulk work before tuning batch defaults. |
+| MS33 | Locally verified · RA-034 | [Performance and scalability](PERFORMANCE.md) | Load-test ingestion, scheduling and bulk work before tuning batch defaults. |
 | MS34 | Internal candidate verified · RA-035 | Enterprise installation and release packaging | Review distribution, upgrades, rollback and installation readiness with MS15. |
-| MS35 | Locally verified · RA-037 | [API-first integration and documentation](docs/api/README.md) | Publish both OpenAPI specs, Swagger UI, Postman, authentication and automation examples. Check for drift in CI. |
+| MS35 | Locally verified · RA-037 | [API-first integration and documentation](api/README.md) | Publish both OpenAPI specs, Swagger UI, Postman, authentication and automation examples. Check for drift in CI. |
 
 ## Later candidates
 
@@ -132,7 +140,7 @@ See MS29–MS32 for the previously proposed policy, escalation, quarantine and r
 - **Decided** — Kafka carries execution requests. PostgreSQL holds transaction state and retry eligibility. Consumers must handle redelivery. A stable business identifier protects against duplicate effects if a worker crashes during a callback.
 - **Decided** — Use Smithy unions and PostgreSQL JSONB for callback settings. MS27 adds deployment-managed credential references.
 - **Decided** — Pending work retains its registered policy and callback snapshots. Schedulers use shared polling and atomic claims.
-- **Decided** — Use ECS Fargate for services and the migration task. Create the VPC, PostgreSQL and Kafka infrastructure by default and support independent imports. See the [EC2 Kafka decision](cdk/README.md#kafka-hosting).
+- **Decided** — Use ECS Fargate for services and the migration task. Create the VPC, PostgreSQL and Kafka infrastructure by default and support independent imports. See the [EC2 Kafka decision](../cdk/README.md#kafka-hosting).
 
 ## Milestone history
 
@@ -150,7 +158,7 @@ Docker Compose created a fresh `retryagain-ms01_data` volume. Flyway applied V00
 
 ### MS01 · Repository layout verification · 2026-12-25
 
-Integrated the layout from `9f40b0b` and retained the local sbt 2.1.4 setting and Cucumber fix. From `scala-services/`, `sbt receiver/Test/compile` compiled production and test sources on Java 27. From the repository root, `COMPOSE_PROJECT_NAME=retryagain-layout bash scripts/check.sh` passed on a fresh volume and after recreating both containers with that volume. Both runs passed 2 scenarios and 5 steps on Docker Java 21. Flyway reported the schema up to date on restart. The database held two resolved and two pending records. MS02 still needs contract and concurrency coverage.
+Integrated the layout from `9f40b0b` and retained the local sbt 2.1.4 setting and Cucumber fix. From `../scala-services`, `sbt receiver/Test/compile` compiled production and test sources on Java 27. From the repository root, `COMPOSE_PROJECT_NAME=retryagain-layout bash scripts/check.sh` passed on a fresh volume and after recreating both containers with that volume. Both runs passed 2 scenarios and 5 steps on Docker Java 21. Flyway reported the schema up to date on restart. The database held two resolved and two pending records. MS02 still needs contract and concurrency coverage.
 
 ### MS02 · Smithy4s contract and module foundation · 2026-12-25
 
@@ -184,11 +192,11 @@ Management and receiver compiled. Applied V001, local V002 and V003 directly to 
 
 ### MS03 · Separate callback configuration from retry policies
 
-The console will manage callbacks and policies independently. The HTTP-only registration prototype needs revision. See [target design](docs/CALLBACKS_AND_POLICIES.md). No runtime changes or Cucumber work in this planning step.
+The console will manage callbacks and policies independently. The HTTP-only registration prototype needs revision. See [target design](CALLBACKS_AND_POLICIES.md). No runtime changes or Cucumber work in this planning step.
 
 ### MS03 and MS04 · PostgreSQL configuration foundation
 
-Separated [callbacks and policies](docs/CALLBACKS_AND_POLICIES.md) using generated Smithy unions for JSONB and indexed relational keys. Management and receiver compiled. A disposable PostgreSQL 16 check applied V001–V004 with a legacy registration, verified all three endpoint variants and both interval types, shared callback IDs and duplicate rejection. No Cucumber work. Authentication, hosting, delivery, console and policy history remain pending.
+Separated [callbacks and policies](CALLBACKS_AND_POLICIES.md) using generated Smithy unions for JSONB and indexed relational keys. Management and receiver compiled. A disposable PostgreSQL 16 check applied V001–V004 with a legacy registration, verified all three endpoint variants and both interval types, shared callback IDs and duplicate rejection. No Cucumber work. Authentication, hosting, delivery, console and policy history remain pending.
 
 ### MS03 · Single pre-release baseline
 
@@ -248,7 +256,7 @@ Verified scheduler CRUD and atomic policy replacement in nine Scheduler.feature 
 
 ### MS05.1–MS05.2 · Retry lifecycle and persistence
 
-See [scheduler design and diagrams](docs/scheduler.md). V001 records the retry limit and optional deadline at registration. A bounded operation closes ineligible rows for an assigned scheduler. JUnit passed 41 cases including 13 lifecycle examples. Formatting checks passed. Dispatch and worker execution remain pending.
+See [scheduler design and diagrams](scheduler.md). V001 records the retry limit and optional deadline at registration. A bounded operation closes ineligible rows for an assigned scheduler. JUnit passed 41 cases including 13 lifecycle examples. Formatting checks passed. Dispatch and worker execution remain pending.
 
 ### MS05.3–MS05.7 · Polling and durable claims
 
@@ -274,17 +282,17 @@ The sequential JUnit suite passed 110 cases including six Recovery.feature examp
 
 ### MS09 · Access controls and data protection
 
-See [configuration, privileges and retention](docs/ACCESS_AND_RETENTION.md). Verified signed sender and operator access, wrong-service rejection, HTTP credential safeguards and opt-in resolved payload redaction. The registry check, formatting checks and 143 sequential Cucumber cases passed, including 33 new cases. The authenticated recovery demo denied anonymous and sender access to management, completed replay and found no synthetic payload or bearer tokens in the four application logs. Tests used local signing keys. External identity provider integration and automatic key rotation remain deployment concerns.
+See [configuration, privileges and retention](ACCESS_AND_RETENTION.md). Verified signed sender and operator access, wrong-service rejection, HTTP credential safeguards and opt-in resolved payload redaction. The registry check, formatting checks and 143 sequential Cucumber cases passed, including 33 new cases. The authenticated recovery demo denied anonymous and sender access to management, completed replay and found no synthetic payload or bearer tokens in the four application logs. Tests used local signing keys. External identity provider integration and automatic key rotation remain deployment concerns.
 
 
 ### MS10 · Recovery operations
 
-The [operator API](docs/RECOVERY_OPERATIONS.md) provides scoped UUID and correlation lookup, chronological attempts, pause, resume, revision-checked replay and an audit trail. V001 adds policy pause state, a correlation index and recovery_audit. JUnit passed 166 scenarios, including 23 RecoveryOperations examples. Two concurrent replay requests yielded one 202, one 409 and one audit row. Formatting and module compilation passed. The packaged operator demo recovered a timed-out transaction on its second attempt, verified all three operator actions and rejected replay after SUCCESS.
+The [operator API](RECOVERY_OPERATIONS.md) provides scoped UUID and correlation lookup, chronological attempts, pause, resume, revision-checked replay and an audit trail. V001 adds policy pause state, a correlation index and recovery_audit. JUnit passed 166 scenarios, including 23 RecoveryOperations examples. Two concurrent replay requests yielded one 202, one 409 and one audit row. Formatting and module compilation passed. The packaged operator demo recovered a timed-out transaction on its second attempt, verified all three operator actions and rejected replay after SUCCESS.
 
 
 ### MS11 · Management console
 
-The React and TypeScript [console](docs/CONSOLE.md) uses authenticated management routes through a same-origin proxy. The dashboard adds service and group filtering, exact transaction or correlation lookup, state totals and pagination. The console also provides attempt and audit history, replay and pause controls, three callback destination editors, policy configuration and scheduler management.
+The React and TypeScript [console](CONSOLE.md) uses authenticated management routes through a same-origin proxy. The dashboard adds service and group filtering, exact transaction or correlation lookup, state totals and pagination. The console also provides attempt and audit history, replay and pause controls, three callback destination editors, policy configuration and scheduler management.
 
 The sequential JUnit suite passed 175 cases, including nine dashboard API examples. No Cucumber UI suite was added. A disposable Chrome smoke check verified sender denial, operator sign-in, trace and replay, callback and policy creation, scheduler start and sign-out. TypeScript, production bundling, Scala formatting and compilation passed. Browser acceptance remains manual.
 
@@ -294,7 +302,7 @@ The local Docker console generates short-lived submit-only tokens for the servic
 
 ### MS12 · Operational readiness
 
-Added authenticated management metrics, threshold checks and a [recovery runbook with measurements](docs/operational-readiness.md). The JUnit runner passed 177 scenarios, including two new metrics examples. Smithy, common and management compiled. Formatting checks passed for common and management. The readiness demo accepted 100 concurrent workload requests with eight workers, raised all three alerts and drained the backlog in four seconds including restart. MS12A records the planned production client lifecycle separately from local issuance.
+Added authenticated management metrics, threshold checks and a [recovery runbook with measurements](operational-readiness.md). The JUnit runner passed 177 scenarios, including two new metrics examples. Smithy, common and management compiled. Formatting checks passed for common and management. The readiness demo accepted 100 concurrent workload requests with eight workers, raised all three alerts and drained the backlog in four seconds including restart. MS12A records the planned production client lifecycle separately from local issuance.
 
 ### MS12A · API client management
 
@@ -318,7 +326,7 @@ Dedicated installation profiles live under cdk/prerequisite/config and cdk/runti
 
 ### MS13.3 · Kafka on EC2
 
-Added private KRaft bootstrap, persistent volume identity checks, SASL_SSL, worker logins, topic and group ACLs, CloudWatch readiness and an [operations runbook](cdk/kafka.md). The broker certificate is shared across the cluster and needs manual rotation. Imported broker logins require the ca field.
+Added private KRaft bootstrap, persistent volume identity checks, SASL_SSL, worker logins, topic and group ACLs, CloudWatch readiness and an [operations runbook](../cdk/kafka.md). The broker certificate is shared across the cluster and needs manual rotation. Imported broker logins require the ca field.
 
 All 29 CDK tests passed and 12 application profiles synthesized offline. Four messaging JUnit tests passed and messaging, scheduler and executor compiled. `make kafka-test` passed both disposable Docker topologies with a local secrets substitute. The single broker recovered acknowledged records after restart. Three brokers accepted a write with one offline, restored full ISR and returned both records in order after replacement. Both runs rejected invalid credentials, unauthorized writes and mismatched storage identities.
 
@@ -366,57 +374,57 @@ Confirmation queues a frozen selection in PostgreSQL. A separate Kafka worker sc
 
 ### MS26 · Callback destinations
 
-[Configuration examples](docs/CALLBACKS_AND_POLICIES.md) cover Kafka broker addresses, SQS queue URLs and SNS topic ARNs. The console supports creating and editing each destination. The local delivery check uses a real Kafka broker and simulated AWS endpoints. External TLS brokers and live AWS delivery remain unverified.
+[Configuration examples](CALLBACKS_AND_POLICIES.md) cover Kafka broker addresses, SQS queue URLs and SNS topic ARNs. The console supports creating and editing each destination. The local delivery check uses a real Kafka broker and simulated AWS endpoints. External TLS brokers and live AWS delivery remain unverified.
 
 ### MS27 · Callback authentication and connectivity
 
 Reconciled the callback, policy history and retry snapshot milestones with their acceptance coverage. MS28 carries the remaining MS02 checks. MS29–MS34 cover policy options, notifications, quarantine, reports, scalability and packaging.
 
-The [credential guide](docs/CALLBACK_AUTH.md) covers shared HTTP and Kafka authentication, AWS profiles and endpoint overrides. Operators can review reference assignments and check saved callbacks without creating retry attempts. Deployment configuration owns secret provisioning and rotation.
+The [credential guide](CALLBACK_AUTH.md) covers shared HTTP and Kafka authentication, AWS profiles and endpoint overrides. Operators can review reference assignments and check saved callbacks without creating retry attempts. Deployment configuration owns secret provisioning and rotation.
 
 All 359 sequential JUnit Cucumber scenarios passed, including 30 new CallbackSecurity scenarios. The console production build passed. The Docker checks verified eight deliveries and eight read-only checks, five authentication modes against a local HTTPS service, and PLAIN plus both SCRAM variants against a TLS Kafka broker. Local console assets, credential listing and the Python callback HEAD response were verified through the proxy. AWS services were simulated. Live IAM role assumption, customer brokers, client certificate handshakes and manual browser review remain external checks.
 
 ### MS28 · Transaction reliability and concurrency
 
-The existing receiver and PostgreSQL transaction logic passed all 12 new [receiver reliability scenarios](scala-services/cucumber-tests/src/test/resources/cucumber/features/ReceiverReliability.feature). The complete sequential JUnit Cucumber suite passed 371 scenarios. Each race starts independent HTTP exchanges against one in-memory app. Separate batches replace the registry and Hikari pool while retaining the database. Tests cover competing registrations, conflict handling, concurrent acknowledgments, service and group isolation, and replay after resolution.
+The existing receiver and PostgreSQL transaction logic passed all 12 new [receiver reliability scenarios](../scala-services/cucumber-tests/src/test/resources/cucumber/features/ReceiverReliability.feature). The complete sequential JUnit Cucumber suite passed 371 scenarios. Each race starts independent HTTP exchanges against one in-memory app. Separate batches replace the registry and Hikari pool while retaining the database. Tests cover competing registrations, conflict handling, concurrent acknowledgments, service and group isolation, and replay after resolution.
 
 The isolated Docker recovery check restarted the receiver, scheduler and executor. Replaying the two original failures returned RESOLVED and repeating success preserved the initial timestamp, revision and attempt count. Kafka replay produced no additional callbacks. This closes the remaining MS02 verification work.
 
-A success received before the original failure is visible may return 404. Retry that acknowledgment after confirming registration. See the [receiver contract](README.md#receiver-replay-and-concurrency). No production or schema changes were needed.
+A success received before the original failure is visible may return 404. Retry that acknowledgment after confirming registration. See the [receiver contract](../README.md#receiver-replay-and-concurrency). No production or schema changes were needed.
 
 ### MS29 · Advanced retry policies
 
 Implemented custom delay sequences, manual approval per attempt, and optional business calendars for every strategy. Registration captures the interval and calendar. Both scheduler and executor check delivery windows. Releasing manual work preserves its remaining budget. Successful acknowledgment still resolves it immediately.
 
-All 411 JUnit Cucumber scenarios passed, including 40 new cases. The console production build passed. The isolated [Docker check](scripts/check-advanced-policies.sh) verified a two-attempt sequence, a single manual release and holiday deferral. Flyway validated the local development database after the V001 update. The refreshed console bundle and MANUAL filter were checked through the local proxy. Browser review remains manual.
+All 411 JUnit Cucumber scenarios passed, including 40 new cases. The console production build passed. The isolated [Docker check](../scripts/check-advanced-policies.sh) verified a two-attempt sequence, a single manual release and holiday deferral. Flyway validated the local development database after the V001 update. The refreshed console bundle and MANUAL filter were checked through the local proxy. Browser review remains manual.
 
 ### MS30 · Alerting and notifications
 
-[Alert rules](docs/ALERTS.md) evaluate scheduler lag, callback failures, exhaustion and unresolved age globally or by service and group. Management persists incident transitions, retries notifications with stable IDs and routes escalation and recovery through saved callbacks. The console supports rule management, current readings and delivery history.
+[Alert rules](ALERTS.md) evaluate scheduler lag, callback failures, exhaustion and unresolved age globally or by service and group. Management persists incident transitions, retries notifications with stable IDs and routes escalation and recovery through saved callbacks. The console supports rule management, current readings and delivery history.
 
 All 450 sequential JUnit Cucumber scenarios passed, including 39 new Alert.feature cases. The console built successfully. The isolated HTTP check verified a 503 retry, escalation and recovery at both destinations without charging a transaction attempt. The existing eight delivery and eight connectivity checks passed. Flyway validated the updated local baseline. The console assets and both list APIs were verified through the proxy. No rules were enabled in the local installation. Browser review and external delivery checks remain manual.
 
 ### MS31 · Quarantine and manual intervention
 
-Added scoped operator actions, atomic revision checks, audit records, console controls and a QUARANTINED filter. [Recovery operations](docs/RECOVERY_OPERATIONS.md) describes release and the per-transaction 24-hour override. Bulk retries continue to respect holds and elapsed deadlines.
+Added scoped operator actions, atomic revision checks, audit records, console controls and a QUARANTINED filter. [Recovery operations](RECOVERY_OPERATIONS.md) describes release and the per-transaction 24-hour override. Bulk retries continue to respect holds and elapsed deadlines.
 
 Verified 473 scenarios through the JUnit Cucumber runner on fresh PostgreSQL, including concurrent requests, blocked delivery, bounded expiry and late success. Built the console and local management and migrator images. Applied the three constraint changes to the checksum-verified local baseline, validated Flyway and checked the served bundle and authenticated dashboard filter. Browser interaction remains a manual check.
 
 ### MS32 · Analytics and recovery reports
 
-Added [recovery reports](docs/RECOVERY_OPERATIONS.md#recovery-reports), daily UTC activity including archived attempts, current outcomes by registration date, mean recovery time, console filters and CSV export.
+Added [recovery reports](RECOVERY_OPERATIONS.md#recovery-reports), daily UTC activity including archived attempts, current outcomes by registration date, mean recovery time, console filters and CSV export.
 
 Verified 481 scenarios through the JUnit Cucumber runner including eight new report cases. Built management and the console, checked CSV formatting and reconciled all additive totals against 30 daily rows through the local authenticated proxy. Interactive console review remains manual.
 
 ### MS33 · Performance and scalability
 
-Added make load-test and three sequential Cucumber scenarios with bounded internal concurrency, database checks and latency and throughput reporting. Compared 10,001 rows with scheduler batches of 100 and 50 and bulk batches of 500 and 250. Retained deployment defaults based on the [local results and limitations](docs/PERFORMANCE.md). Both load runs passed and the full JUnit suite passed 484 scenarios on isolated PostgreSQL.
+Added make load-test and three sequential Cucumber scenarios with bounded internal concurrency, database checks and latency and throughput reporting. Compared 10,001 rows with scheduler batches of 100 and 50 and bulk batches of 500 and 250. Retained deployment defaults based on the [local results and limitations](PERFORMANCE.md). Both load runs passed and the full JUnit suite passed 484 scenarios on isolated PostgreSQL.
 
 ### MS34 · Enterprise installation and release packaging
 
 Built internal candidate 0.1.0-dev.36 with seven native-packager contexts. Included Kafka ingestion in Compose startup, shutdown and the maintenance guard. The verifier checks image membership, manifest coverage, private profile exclusion, inventory and both CDK layers. The extracted installer passed fresh installation, synthetic V002/V003 upgrade, repeat migration, backup, corrupted backup rejection, restore to a new database and authenticated reads after switching to it. The production schema remains V001.
 
-Archive SHA-256 is ee081a4f6e3d3d49d507da486ae716538631af3d6e11a1026fd574926a19ba3a. Verified 660 manifest entries and 133 component records. This candidate supersedes dev.34 and dev.35 and includes the encrypted broker disk fix. The inventory reported no missing license metadata. [Redistribution review](distribution/REDISTRIBUTION.md) remains outstanding for third-party components. Subsequent packages include the Apache 2.0 license for RetryAgain.
+Archive SHA-256 is ee081a4f6e3d3d49d507da486ae716538631af3d6e11a1026fd574926a19ba3a. Verified 660 manifest entries and 133 component records. This candidate supersedes dev.34 and dev.35 and includes the encrypted broker disk fix. The inventory reported no missing license metadata. [Redistribution review](../distribution/REDISTRIBUTION.md) remains outstanding for third-party components. Subsequent packages include the Apache 2.0 license for RetryAgain.
 
 The AWS pilot provisions repositories for four services plus migration. Kafka receiver and bulk retry worker deployment, IAM, topic permissions and transport configuration require separate runtime integration before parity with Compose. Keep the AWS runtime stopped until reviewed.
 
@@ -434,6 +442,6 @@ All 36 CDK tests passed. Verified three stable Kafka consumer groups, all three 
 
 ### MS35 · API-first integration and documentation
 
-Published the [integration guide](docs/api/README.md), receiver and management OpenAPI 3.0.2 files and a Postman v2.1 collection. `make openapi` derives them from Smithy. `make api-docs` runs Swagger UI against the local stack. `make openapi-check` checks drift, route coverage, authentication and version headers.
+Published the [integration guide](api/README.md), receiver and management OpenAPI 3.0.2 files and a Postman v2.1 collection. `make openapi` derives them from Smithy. `make api-docs` runs Swagger UI against the local stack. `make openapi-check` checks drift, route coverage, authentication and version headers.
 
 A clean Smithy build reproduced the files. Both OpenAPI documents and the Postman collection passed schema validation. Headless Chrome rendered 58 management operations and three receiver operations. The local proxy returned 401 without credentials and 200 for an authenticated callback listing. Python and curl examples verified failure submission, acknowledgment and a RESOLVED lookup in isolated Compose projects. The hosted GitHub Actions run is pending the next push.

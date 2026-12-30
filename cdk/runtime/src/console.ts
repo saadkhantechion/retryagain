@@ -4,11 +4,12 @@ import {
   RemovalPolicy,
   CfnOutput,
   aws_iam as iam,
+  aws_logs as logs,
   aws_s3 as s3,
   aws_s3_deployment as deploy,
   aws_ecs as ecs,
 } from "aws-cdk-lib";
-import { Runtime } from "./config";
+import { Runtime } from "../../common/config";
 import { existsSync } from "node:fs";
 
 export function consoleAssets(
@@ -21,9 +22,8 @@ export function consoleAssets(
     blockPublicAccess: s3.BlockPublicAccess.BLOCK_ALL,
     enforceSSL: true,
     encryption: s3.BucketEncryption.S3_MANAGED,
-    removalPolicy:
-      c.environment === "prod" ? RemovalPolicy.RETAIN : RemovalPolicy.DESTROY,
-    autoDeleteObjects: c.environment === "dev",
+    removalPolicy: c.protectData ? RemovalPolicy.RETAIN : RemovalPolicy.DESTROY,
+    autoDeleteObjects: !c.protectData,
   });
   new CfnOutput(stack, "ConsoleBucket", { value: bucket.bucketName });
   if (!dir || !existsSync(dir + "/index.html"))
@@ -31,6 +31,12 @@ export function consoleAssets(
   const revision = FileSystem.fingerprint(dir);
   const upload = new deploy.BucketDeployment(stack, "PublishConsole", {
     destinationBucket: bucket,
+    logGroup: new logs.LogGroup(stack, "ConsoleUploadLogs", {
+      retention: logs.RetentionDays.ONE_WEEK,
+      removalPolicy: c.protectData
+        ? RemovalPolicy.RETAIN
+        : RemovalPolicy.DESTROY,
+    }),
     destinationKeyPrefix: revision,
     sources: [deploy.Source.asset(dir)],
     retainOnDelete: true,

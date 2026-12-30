@@ -9,5 +9,5 @@ trap 'rm -rf "$work"' EXIT
 name=retryagain-$version
 (cd "$dir" && shasum -a 256 -c "$name.tar.gz.sha256" && tar -xzf "$name.tar.gz" -C "$work")
 validator="$PWD/distribution/verify-package.py"
-(cd "$work/$name" && make verify && python3 "$validator" "$version" && make onprem-prerequisite-synth ENV=dev && make onprem-runtime-synth ENV=dev)
+(cd "$work/$name" && make verify && python3 "$validator" "$version" && make foundation-synth POD_NAME=verify && make runtime-synth POD_NAME=verify VERSION="$(cat RUNTIME_VERSION)")
 bash distribution/check.sh "$work/$name"

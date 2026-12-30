@@ -1,13 +1,15 @@
+import { resourcePrefix } from "../../common/names";
 import { Stack, CfnOutput, aws_cloudwatch as cw } from "aws-cdk-lib";
 import type { ingress } from "./ingress";
 
 export function dashboard(
   stack: Stack,
+  pod: string,
   cluster: string,
   services: Record<string, string>,
   edge: ReturnType<typeof ingress>,
 ) {
-  const name = stack.stackName + "-" + stack.region;
+  const name = resourcePrefix(pod, "runtime") + "-" + stack.region;
   const widgets: object[] = [];
   function graph(title: string, metrics: string[][], stat = "Average") {
     if (!metrics.length) return;

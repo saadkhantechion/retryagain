@@ -1,3 +1,6 @@
+import { migrations } from "./migrations";
+import { archive } from "./archive";
+import { resourcePrefix } from "../../common/names";
 import {
   Stack,
   Fn,
@@ -8,13 +11,13 @@ import {
   aws_applicationautoscaling as scaling,
   aws_logs as logs,
 } from "aws-cdk-lib";
-import { identity } from "../identity";
+import { identity } from "./identity";
 import { dashboard } from "./dashboard";
 import { ingress } from "./ingress";
 import { consoleAssets } from "./console";
 import { Construct } from "constructs";
-import { Runtime } from "./config";
-import { prefix, props, tag, read, publish } from "./parameters";
+import { Runtime } from "../../common/config";
+import { prefix, props, tag, read, publish } from "../../common/parameters";
 
 export class RuntimeStack extends Stack {
   constructor(scope: Construct, id: string, c: Runtime, assets?: string) {
@@ -22,7 +25,9 @@ export class RuntimeStack extends Stack {
     tag(this, c);
     const get = (key: string) => read(this, prefix(c) + "/" + key);
     const runtime = (key: string) => get("runtime/" + key);
-    const cluster = new ecs.CfnCluster(this, "Cluster", { clusterName: id });
+    const cluster = new ecs.CfnCluster(this, "Cluster", {
+      clusterName: resourcePrefix(c.pod, "runtime") + "-cluster",
+    });
     new CfnOutput(this, "ClusterName", { value: cluster.ref });
     const subnets = Fn.split(",", get("network/TaskSubnetIds"));
     const group = (worker: boolean) => [
@@ -56,6 +61,10 @@ export class RuntimeStack extends Stack {
       "/" +
       get("postgres/PostgresDatabase") +
       "?sslmode=verify-full&sslrootcert=/opt/docker/conf/postgres-ca.pem";
+    const jobs: ecs.CfnTaskDefinition[] = [];
+    const passRoles: string[] = [];
+    let gate: ReturnType<typeof migrations>;
+    let controller: ReturnType<typeof archive>;
     const add = (
       name: string,
       task: NonNullable<Runtime["migration"]>,
@@ -64,14 +73,29 @@ export class RuntimeStack extends Stack {
       const extra = name === "KafkaReceiver" || name === "BulkRetryWorker";
       const worker = name === "Scheduler" || name === "Executor" || extra;
       const publish = name === "Receiver" && !!c.ingressService;
+      const setup = name === "DatabaseSetup";
+      const workload = setup ? "Migrator" : name;
       const login = runtime(
-        name === "Migrator" ? "MigrationSecretArn" : "ApplicationSecretArn",
+        setup
+          ? "DatabaseOwnerSecretArn"
+          : name === "Migrator"
+            ? "MigrationSecretArn"
+            : "ApplicationSecretArn",
       );
       const env: Record<string, string> = { POSTGRES_URL: dbUrl };
       const secrets: Record<string, string> = {
         POSTGRES_USER: login + ":username::",
         POSTGRES_PASSWORD: login + ":password::",
       };
+      if (setup) {
+        env.BOOTSTRAP_DATABASE = "true";
+        secrets.APP_PASSWORD = runtime("ApplicationSecretArn") + ":password::";
+        secrets.MIGRATION_PASSWORD =
+          runtime("MigrationSecretArn") + ":password::";
+      }
+      if (name === "Migrator" && c.managedDatabase)
+        env.APPLY_APP_GRANTS = "true";
+      if (name === "Management") Object.assign(env, controller.env);
       const port = (
         { Receiver: 8080, Management: 8081 } as Record<string, number>
       )[name];
@@ -105,29 +129,30 @@ export class RuntimeStack extends Stack {
         secrets.KAFKA_USERNAME = auth + ":username::";
         secrets.KAFKA_PASSWORD = auth + ":password::";
       }
-      const logGroupName = runtime(name + "LogGroupName");
-      new logs.LogRetention(this, name + "Retention", {
-        logGroupName,
-        retention: c.logging.retentionDays,
-        removalPolicy: RemovalPolicy.RETAIN,
-      });
+      const logGroupName = runtime(workload + "LogGroupName");
+      if (!setup)
+        new logs.LogRetention(this, name + "Retention", {
+          logGroupName,
+          retention: c.logging.retentionDays,
+          removalPolicy: RemovalPolicy.RETAIN,
+        });
       const ui =
         c.console.enabled && name === "Management"
-          ? consoleAssets(this, c, runtime(name + "TaskRoleArn"), assets)
+          ? consoleAssets(this, c, runtime(workload + "TaskRoleArn"), assets)
           : undefined;
       const definition = new ecs.CfnTaskDefinition(this, name + "Task", {
-        family: id + "-" + name,
+        family: resourcePrefix(c.pod, "runtime") + "-" + name.toLowerCase(),
         requiresCompatibilities: ["FARGATE"],
         networkMode: "awsvpc",
         cpu: String(task.cpu),
         memory: String(task.memoryMb),
         executionRoleArn: runtime(name + "ExecutionRoleArn"),
-        taskRoleArn: runtime(name + "TaskRoleArn"),
+        taskRoleArn: runtime(workload + "TaskRoleArn"),
         volumes: ui ? [{ name: "assets" }] : undefined,
         containerDefinitions: [
           {
             name,
-            image: runtime(name + "RepositoryUri") + ":" + task.imageTag,
+            image: runtime(workload + "RepositoryUri") + ":" + c.version,
             essential: true,
             portMappings: port ? [{ containerPort: port }] : undefined,
             environment: Object.entries(env).map(([name, value]) => ({
@@ -162,12 +187,8 @@ export class RuntimeStack extends Stack {
       });
       new CfnOutput(this, name + "TaskDefinition", { value: definition.ref });
       if (!service) {
-        new CfnOutput(this, "MigrationSecurityGroup", {
-          value: group(false)[0],
-        });
-        new CfnOutput(this, "MigrationSubnets", {
-          value: get("network/TaskSubnetIds"),
-        });
+        jobs.push(definition);
+        passRoles.push(definition.executionRoleArn!, definition.taskRoleArn!);
         return;
       }
       const routes = port ? [edge.bind(name, port)] : [];
@@ -178,7 +199,7 @@ export class RuntimeStack extends Stack {
         loadBalancers: routes.length ? routes.map((r) => r.binding) : undefined,
         healthCheckGracePeriodSeconds: port ? 90 : undefined,
         taskDefinition: definition.ref,
-        desiredCount: c.startServices ? service.desiredCount : 0,
+        desiredCount: service.desiredCount,
         deploymentConfiguration: {
           deploymentCircuitBreaker: { enable: true, rollback: true },
         },
@@ -190,11 +211,13 @@ export class RuntimeStack extends Stack {
           },
         },
       });
+      resource.node.addDependency(gate);
+      if (name === "Management") resource.node.addDependency(controller.policy);
       services[name] = resource.attrName;
       new CfnOutput(this, name + "ServiceName", { value: resource.attrName });
       routes.forEach((r) => r.attach(resource));
       ui?.attach(resource);
-      if (c.startServices) {
+      {
         const target = new scaling.CfnScalableTarget(this, name + "Scale", {
           resourceId: "service/" + cluster.ref + "/" + resource.attrName,
           serviceNamespace: "ecs",
@@ -209,7 +232,7 @@ export class RuntimeStack extends Stack {
             ":role/aws-service-role/ecs.application-autoscaling.amazonaws.com/AWSServiceRoleForApplicationAutoScaling_ECSService",
         });
         new scaling.CfnScalingPolicy(this, name + "Cpu", {
-          policyName: name + "Cpu",
+          policyName: resourcePrefix(c.pod, "runtime") + "-" + name + "Cpu",
           policyType: "TargetTrackingScaling",
           scalingTargetId: target.ref,
           targetTrackingScalingPolicyConfiguration: {
@@ -221,10 +244,20 @@ export class RuntimeStack extends Stack {
         });
       }
     };
-    if (c.migration) add("Migrator", c.migration);
+    if (c.managedDatabase) add("DatabaseSetup", c.migration!);
+    add("Migrator", c.migration!);
+    gate = migrations(
+      this,
+      cluster,
+      jobs,
+      passRoles,
+      get("network/TaskSubnetIds"),
+      group(false)[0],
+    );
+    controller = archive(this, c, runtime, dbUrl, subnets, group(false), gate);
     for (const [key, s] of Object.entries(c.services))
       if (s.enabled) add(key[0].toUpperCase() + key.slice(1), s, s);
     publish(this, c, "routing/Hostname", edge.hostname);
-    dashboard(this, cluster.ref, services, edge);
+    dashboard(this, c.pod, cluster.ref, services, edge);
   }
 }

@@ -1,31 +1,35 @@
 # MS14 runtime rollout
 
-For OnPrem, see [MS21.1 ingress options](MS21.md) for domain-free CloudFront access. The DNS and certificate instructions below apply to direct ALB modes.
+See [MS21.1 ingress options](MS21.md) for domain-free CloudFront access. The DNS and certificate instructions below apply to direct ALB modes.
 
 The runtime owns monitoring, ingress, ECS services, console and standalone migration task.
 
-## Profiles and prerequisites
+## Configuration
 
-- Copy the matching dev or prod JSON into a private *.local.json file. Replace all example account, certificate, domain, zone and issuer values. Keep the prerequisite and runtime account, region and environment aligned. Bootstrap CDK and use the root Make targets with a configured AWS CLI, Node 22, Docker Buildx, sbt and Java.
-- Deploy prerequisites first. Verify database logins, owner privileges for migrations, database grants, [Kafka readiness](kafka.md) and private connectivity to AWS APIs, ECR, S3, public container images and the identity provider. Review prerequisite updates for existing installations, including public subnet publication.
+- Edit [config.json](config.json) and follow [foundation setup](README.md). Use Docker Buildx, sbt and Java for image publication.
+- Deploy foundation first. Verify [Kafka readiness](kafka.md) and private connectivity to AWS APIs, ECR, S3, public container images and the identity provider. Review foundation updates for existing installations, including public subnet publication.
 - Direct ALB modes require a Route 53 zone and regional ACM certificate matching the hostname.
 - Configure ingress.subnetIds for custom placement in imported networks.
-- Use a trusted [PostgreSQL root certificate bundle](https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/UsingWithRDS.SSL.html) in POSTGRES_CA. Only public CA certificates belong in this file. The publish action stages it in conf/postgres-ca.pem through sbt-native-packager and pushes linux/amd64 images to the prerequisite's ECR repositories. All JDBC clients use verify-full. Rotate the bundle by publishing new image tags.
+- The build downloads the regional RDS CA bundle over HTTPS. To override, set a trusted [PostgreSQL root certificate bundle](https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/UsingWithRDS.SSL.html) in POSTGRES_CA. Only public CA certificates belong in this file. The publish action stages it in conf/postgres-ca.pem through sbt-native-packager and pushes linux/amd64 images to the foundation's ECR repositories. All JDBC clients use verify-full. Rotate the bundle by publishing new image tags.
 
 ## First installation
 
-The following example uses an OnPrem profile. Review the profile and change set before making AWS changes. Keep startServices false during initial provisioning. This still creates billable resources and DNS records.
+Run from the repository root with the same AWS profile and pod used for foundation.
 
 ```sh
-export CONFIG=/absolute/path/onprem-dev.local.json
-export POSTGRES_CA=/absolute/path/postgres-ca.pem
-make onprem-runtime-synth
-make onprem-runtime-publish
-make onprem-runtime-deploy
-make onprem-runtime-migrate
+export POD_NAME=alpha
+make runtime-build
+# Copy the VERSION line from the build, for example
+export VERSION=20261230_1430_a1b2c3d
+make runtime-synth
+make runtime-deploy
 ```
 
-Verify migration and grants. Set startServices true and repeat synthesis and deployment.
+The build exports a single UTC `yyyymmdd_hhmm_shortGitSHA` version to sbt. Build from a clean revision for reproducibility. Rebuilding the same commit in the same minute collides with immutable ECR tags. Deployment checks that every required image exists before it submits the change set.
+
+A CloudFormation custom resource launches private Fargate jobs in order. For managed PostgreSQL the setup job creates missing database logins. The standalone migrator runs Flyway and applies the application grants. Imported PostgreSQL runs only Flyway. A nonzero exit or timeout blocks ECS and Lambda rollout. Inspect the migration runner and migrator logs before retrying. CloudFormation rollback cannot undo SQL migrations.
+
+Management, receiver, scheduler and executor run as ECS services. The Java 21 archive Lambda uses the same image version and runs in private subnets. Management can invoke it directly and manage the pod-specific EventBridge schedule. Configure the schedule from the console when ready. Local Compose retains the polling worker.
 
 Console-enabled synthesis builds retry-console. The management task serves assets through a separate Nginx container.
 
@@ -35,7 +39,7 @@ Console-enabled synthesis builds retry-console. The management task serves asset
 2. Verify task health, console access and sender authorization.
 3. Verify submission, retries and acknowledgment with a synthetic destination.
 4. In the test account apply controlled load and verify target tracking around 65% CPU within the configured bounds. Verify recovery after a failed deployment and check dashboard data and logs. ECS circuit breaker rollback requires a previously successful deployment. Worker task startup alone cannot establish that callbacks are working.
-5. For an update use a new immutable imageTag and publish only the changed service, for example `make onprem-runtime-publish SERVICE=management`. Deploy the same profile. Keep startServices true for an active installation. For rollback restore the previous profile and console source revision, synthesize and redeploy. Review schema compatibility before reverting services. A service rollback cannot undo Flyway changes. Back up PostgreSQL before migrations.
+5. For an update build a new version and deploy it. For rollback deploy the prior VERSION with its matching console revision after reviewing schema compatibility. Back up PostgreSQL first.
 
 The local checks do not exercise live IAM, ECR publication, DNS, certificates, S3 downloads, migrations on RDS, scaling or rollback. Record the test account, region, stack revisions, deployment events and recovery evidence before closing MS14.
 

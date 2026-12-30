@@ -1,34 +1,43 @@
 #!/usr/bin/env bash
 set -euo pipefail
-profile=${CONFIG:-}
 if [[ -n ${POSTGRES_CA:-} && $POSTGRES_CA != /* ]]; then export POSTGRES_CA="$PWD/$POSTGRES_CA"; fi
-if [[ -n "$profile" && "$profile" != /* ]]; then profile="$PWD/$profile"; fi
 cd "$(dirname "$0")"
-if [[ "$1" == test ]]; then
-  exec docker run --rm -v "$PWD:/app" -w /app node:22-alpine sh -ec 'npm ci --ignore-scripts --no-audit --no-fund && npm test'
+  if [[ ! -x node_modules/.bin/tsc ]] || ! cmp -s package-lock.json generated/installed.lock; then
+  npm ci --ignore-scripts --no-audit --no-fund
+  mkdir -p generated
+  cp package-lock.json generated/installed.lock
 fi
-[[ $1 =~ ^(onprem)-(prerequisite|runtime)-(synth|deploy|publish|migrate)$ ]] || exit 2
-owner=${BASH_REMATCH[1]}
-layer=${BASH_REMATCH[2]}
-action=${BASH_REMATCH[3]}
-component=onprem
-stage=${ENV:-dev}
-[[ "$stage" == dev || "$stage" == prod ]] || { echo 'ENV must be dev or prod' >&2; exit 2; }
-profile=${profile:-"$PWD/$layer/config/$stage.json"}
-[[ -f "$profile" ]] || { echo "Missing configuration: $profile" >&2; exit 2; }
-assembly="generated/cdk.out-$owner-$layer"
-mount=()
-if [[ "$layer" == runtime ]]; then
-  ui=retry-console
-  if node -e 'if (!JSON.parse(require("fs").readFileSync(process.argv[1])).console.enabled) process.exit(1)' "$profile"; then
-    if [[ ! -f ../VERSION ]]; then make -C .. "$ui-build"; fi
-    [[ -f "../$ui/dist/index.html" ]] || { echo "Missing console assets" >&2; exit 1; }
-    mount=(-v "$PWD/../$ui/dist:/console:ro" -e RA_ASSETS=/console)
+if [[ $1 == test ]]; then exec npm test; fi
+: "${POD_NAME:?Set POD_NAME}"
+if [[ $1 == preflight ]]; then
+  npm run build
+  VERSION=20000101_0000_0000000 exec node generated/dist/preflight.js
+fi
+[[ $1 =~ ^(foundation|runtime)-(synth|deploy|build)$ ]] || exit 2
+layer=${BASH_REMATCH[1]}
+action=${BASH_REMATCH[2]}
+if [[ $layer == runtime ]]; then
+  : "${VERSION:?Supply VERSION from make runtime-build}"
+fi
+if [[ $action != synth ]]; then
+  caller=$(aws sts get-caller-identity --query Account --output text --region "$(node -p 'require("./config.json").shared.aws.region')")
+  [[ ${AWS_ACCOUNT_ID:-$caller} == "$caller" ]] || { echo 'AWS account mismatch' >&2; exit 2; }
+  export AWS_ACCOUNT_ID=$caller
+fi
+[[ $POD_NAME =~ ^[a-z][a-z0-9-]{0,14}$ ]] || exit 2
+if [[ $action == build ]]; then
+  npm run build
+  exec node generated/dist/runtime/src/release.js
+fi
+assembly="generated/cdk.out-$POD_NAME-$layer"
+if [[ $layer == runtime && $(node -p 'require("./config.json").runtime.console.enabled') == true ]]; then
+  if [[ ! -f ../VERSION ]] && { [[ ! -f ../retry-console/dist/index.html ]] ||
+    [[ -n $(find ../retry-console/src ../retry-console/index.html ../retry-console/package*.json ../console-login.ts -newer ../retry-console/dist/index.html -print -quit) ]]; }; then
+    make -C .. retry-console-build
   fi
+  export RA_ASSETS=../retry-console/dist
 fi
-docker run --rm ${mount[@]+"${mount[@]}"} -v "$PWD:/app" -v "$profile:/input.json:ro" -w /app \
-  -e RA_TARGET="$owner-$layer" -e RA_CONFIG=/input.json -e AWS_EC2_METADATA_DISABLED=true node:22-alpine \
-  sh -ec 'npm ci --ignore-scripts --no-audit --no-fund && npm run synth -- --no-lookups --output "$1"' sh "$assembly"
-if [[ "$action" != synth ]]; then
-  node generated/dist/common/deploy.js "$component" "$layer" "$profile" "$assembly" "$action"
+RA_TARGET=$layer AWS_EC2_METADATA_DISABLED=true npm run synth -- --no-lookups --output "$assembly"
+if [[ $action != synth ]]; then
+  node generated/dist/common/deploy.js "$layer" "$assembly" "$action"
 fi

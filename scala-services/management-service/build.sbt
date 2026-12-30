@@ -16,7 +16,7 @@ libraryDependencies ++= Seq(
 
 executableScriptName := "retryagain-management"
 Docker / packageName := executableScriptName.value
-Docker / version     := "local"
+Docker / version     := version.value
 dockerBaseImage      := "eclipse-temurin:21-jre"
 dockerUpdateLatest   := false
 dockerExposedPorts   := Seq(8081)

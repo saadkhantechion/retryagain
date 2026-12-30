@@ -1,3 +1,4 @@
+import { resourcePrefix, applyNames } from "./names";
 import {
   DefaultStackSynthesizer,
   Stack,
@@ -6,7 +7,7 @@ import {
 } from "aws-cdk-lib";
 import { Settings, Runtime } from "./config";
 export const prefix = (c: Settings | Runtime) =>
-  "/retryagain/" + c.environment + "/" + c.component;
+  "/" + resourcePrefix(c.pod, "foundation");
 export function props(c: Settings | Runtime) {
   return {
     ...(c.aws.bootstrapQualifier
@@ -17,15 +18,15 @@ export function props(c: Settings | Runtime) {
         }
       : {}),
     env: { account: c.aws.accountId, region: c.aws.region },
-    terminationProtection: c.environment === "prod",
+    terminationProtection: c.protectData,
   };
 }
 export function tag(stack: Stack, c: Settings | Runtime) {
+  applyNames(stack, c);
   for (const [key, value] of Object.entries({
     ...c.tags,
     Application: c.application,
-    Stage: c.environment,
-    Component: c.component,
+    Pod: c.pod,
     AccountName: c.aws.accountName,
   }))
     Tags.of(stack).add(key, value);
@@ -37,7 +38,11 @@ export function publish(
   value: string,
 ) {
   new ssm.StringParameter(stack, "Publish" + key.replaceAll("/", ""), {
-    parameterName: prefix(c) + "/" + key,
+    parameterName:
+      "/" +
+      resourcePrefix(c.pod, "network" in c ? "foundation" : "runtime") +
+      "/" +
+      key,
     stringValue: value,
   });
 }

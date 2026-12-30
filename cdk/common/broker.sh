@@ -65,7 +65,7 @@ case ${1:-start} in
       grep -Fxq "node.id=$NODE" "$data/meta.properties"
     else
       [[ -z $(ls -A "$data") ]] || exit 42
-      kafka-storage.sh format -t "$CLUSTER" -c server.properties
+      kafka-storage.sh format --cluster-id="$CLUSTER" -c server.properties
     fi
     exec kafka-server-start.sh /tmp/server.properties ;;
   setup)

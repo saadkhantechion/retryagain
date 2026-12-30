@@ -3,23 +3,21 @@ import assert from "node:assert/strict";
 import { App } from "aws-cdk-lib";
 import { Template } from "aws-cdk-lib/assertions";
 import { readFileSync } from "node:fs";
-import { parse, loadConfig } from "../common/config";
-import { PrerequisiteStack } from "../common/stack";
+import { parse } from "../common/config";
+import { FoundationStack } from "../foundation/src/stack";
 
-const existing = JSON.parse(
-  readFileSync("prerequisite/config/existing.example.json", "utf8"),
-);
+import { config, existing } from "./fixtures";
 const context = JSON.parse(readFileSync("cdk.json", "utf8")).context;
 function synth(input: unknown) {
-  const stack = new PrerequisiteStack(
+  const stack = new FoundationStack(
     new App({ context }),
-    "TestPrerequisites",
-    parse("onprem", "prerequisite", input),
+    "TestFoundations",
+    parse("foundation", input),
   );
   return { stack, template: Template.fromStack(stack) };
 }
-for (const stage of ["dev", "prod"]) {
-  const prod = stage === "prod";
+for (const stage of ["small", "resilient"]) {
+  const ha = stage === "resilient";
   for (let mask = 0; mask < 8; mask++) {
     const vpc = !!(mask & 1),
       db = !!(mask & 2),
@@ -27,21 +25,17 @@ for (const stage of ["dev", "prod"]) {
     test(
       stage + " imports vpc=" + vpc + ", postgres=" + db + ", kafka=" + kafka,
       () => {
-        const defaults = loadConfig(
-          "onprem",
-          "prerequisite",
-          "prerequisite/config/" + stage + ".json",
-        );
+        const defaults = config("foundation", stage);
         const { stack, template: t } = synth({
           ...defaults,
           network: vpc ? existing.network : defaults.network,
           postgres: db ? existing.postgres : defaults.postgres,
           kafka: kafka ? existing.kafka : defaults.kafka,
         });
-        const brokers = kafka ? 0 : prod ? 3 : 1;
-        assert.equal(stack.terminationProtection, prod);
+        const brokers = kafka ? 0 : ha ? 3 : 1;
+        assert.equal(stack.terminationProtection, ha);
         t.resourceCountIs("AWS::EC2::VPC", vpc ? 0 : 1);
-        t.resourceCountIs("AWS::EC2::NatGateway", vpc ? 0 : prod ? 3 : 1);
+        t.resourceCountIs("AWS::EC2::NatGateway", vpc ? 0 : ha ? 3 : 1);
         t.resourceCountIs("AWS::RDS::DBInstance", db ? 0 : 1);
         t.resourceCountIs("AWS::EC2::Instance", brokers);
         t.resourceCountIs("AWS::EC2::Volume", brokers);
@@ -66,13 +60,13 @@ for (const stage of ["dev", "prod"]) {
           assert.ok(!outputs.DatabaseOwnerSecretArn);
         } else
           t.hasResource("AWS::RDS::DBInstance", {
-            DeletionPolicy: prod ? "Snapshot" : "Delete",
+            DeletionPolicy: ha ? "Snapshot" : "Delete",
             Properties: {
               ManageMasterUserPassword: true,
               PubliclyAccessible: false,
               StorageEncrypted: true,
-              MultiAZ: prod,
-              DeletionProtection: prod,
+              MultiAZ: ha,
+              DeletionProtection: ha,
             },
           });
         if (kafka)
@@ -95,7 +89,7 @@ for (const stage of ["dev", "prod"]) {
         assert.equal(subnets.size, brokers);
         for (const disk of Object.values(t.findResources("AWS::EC2::Volume"))) {
           assert.equal(disk.Properties.Encrypted, true);
-          assert.equal(disk.DeletionPolicy, prod ? "Retain" : "Delete");
+          assert.equal(disk.DeletionPolicy, ha ? "Retain" : "Delete");
         }
         for (const resource of Object.values(
           t.findResources("AWS::EC2::SecurityGroupIngress"),
@@ -110,7 +104,7 @@ for (const stage of ["dev", "prod"]) {
           "Migrator",
           "Receiver",
           "Management",
-          "Archive",
+
           "Scheduler",
           "Executor",
         ]) {

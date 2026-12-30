@@ -1,4 +1,4 @@
-name: retryagain-local
+name: ${LOCAL_STACK_NAME:-retryagain-local}
 
 services:
   floci:

@@ -11,6 +11,8 @@ file=$output/$name.tar.gz
 work=$(mktemp -d "$output/.stage.XXXXXXXX")
 trap 'rm -rf "$work"' EXIT
 make retry-console-build
+export VERSION="$(date -u +%Y%m%d_%H%M)_$(git rev-parse --short HEAD)"
+export ARCHIVE_LAMBDA_IMAGE=true
 (cd scala-services && sbt --server 'show migratorService/Docker/stage' 'show managementService/Docker/stage' \
  'show receiverService/Docker/stage' 'show archiveService/Docker/stage' 'show schedulerService/Docker/stage' 'show executorService/Docker/stage' 'show bulkRetryWorkerService/Docker/stage' 'show kafkaReceiverService/Docker/stage') | tee "$work/stage.log"
 python3 distribution/package.py "$version" "$work/stage.log" "$work/$name"

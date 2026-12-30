@@ -1,16 +1,13 @@
 import { App } from "aws-cdk-lib";
-import { Component, Layer, loadConfig } from "./config";
-import { PrerequisiteStack } from "./stack";
-import { RuntimeStack } from "./runtime";
-export const root = (_: Component) => ".";
-export function launch(component: Component, layer: Layer) {
+import { Layer, loadConfig } from "./config";
+import { FoundationStack } from "../foundation/src/stack";
+import { RuntimeStack } from "../runtime/src/runtime";
+import { stackName } from "./names";
+export function launch(layer: Layer) {
   const app = new App();
-  const path =
-    process.env.RA_CONFIG || root(component) + "/" + layer + "/config/dev.json";
-  const config = loadConfig(component, layer, path);
-  const name =
-    "RetryAgain-" + component + "-" + layer + "-" + config.environment;
-  if ("network" in config) new PrerequisiteStack(app, name, config);
+  const config = loadConfig(layer);
+  const name = stackName(config.pod, layer);
+  if ("network" in config) new FoundationStack(app, name, config);
   else {
     const assets = process.env.RA_ASSETS;
     if (config.console.enabled && !assets)

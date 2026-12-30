@@ -395,7 +395,7 @@ A fresh request returns 202 PENDING. Success returns 200 RESOLVED. Replaying the
 
 ## Project planning
 
-See [milestones and progress](PROGRESS.md) for the current work and acceptance criteria, and the [feature tracker](docs/FEATURE_TRACKER.md) for implementation evidence.
+See [milestones and progress](docs/PROGRESS.md) for the current work and acceptance criteria, and the [feature tracker](docs/FEATURE_TRACKER.md) for implementation evidence.
 
 Run `make readiness-demo` to exercise alerts, load and restart recovery. See the [operational runbook](docs/operational-readiness.md).
 

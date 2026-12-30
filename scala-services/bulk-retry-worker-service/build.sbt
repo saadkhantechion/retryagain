@@ -5,7 +5,7 @@ Compile / mainClass  := Some("retryagain.bulk.BulkRetryMain")
 Compile / run / fork := true
 executableScriptName := "retryagain-bulk-retry-worker"
 Docker / packageName := executableScriptName.value
-Docker / version     := "local"
+Docker / version     := version.value
 dockerBaseImage      := "eclipse-temurin:21-jre"
 dockerUpdateLatest   := false
 

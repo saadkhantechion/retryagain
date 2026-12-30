@@ -1,6 +1,6 @@
 # MS13.3 Kafka on EC2
 
-The prerequisite stack provisions EC2 Kafka when kafka.mode is create.
+The foundation stack provisions EC2 Kafka when kafka.mode is create.
 
 ## Local acceptance
 
@@ -10,12 +10,12 @@ The Kafka test runs two disposable Docker networks sequentially with no host por
 
 ## Deployment and startup
 
-1. Review the [deployment profiles](README.md). Use separate account and region checks for each deployment. Choose a stable Amazon Linux 2023 x86_64 AMI via BrokerAmi before production changes. The default public parameter tracks updates. Review the CloudFormation change set for unintended simultaneous replacements. Confirm outbound HTTPS to Amazon Linux packages, Docker Hub, Secrets Manager, CloudWatch and Systems Manager. Use a verified image digest or an approved mirror before production rollout.
-2. Deploy the appropriate prerequisite. Allow private DNS resolution. Worker connections use TCP 9094. The broker security group alone can reach controller port 9095. No public listener or SSH ingress is required.
+1. Review the [deployment settings](README.md). Use separate account and region checks for each deployment. Choose a stable Amazon Linux 2023 x86_64 AMI via BrokerAmi before production changes. The default public parameter tracks updates. Review the CloudFormation change set for unintended simultaneous replacements. Confirm outbound HTTPS to Amazon Linux packages, Docker Hub, Secrets Manager, CloudWatch and Systems Manager. Use a verified image digest or an approved mirror before production rollout.
+2. Deploy the appropriate foundation. Allow private DNS resolution. Worker connections use TCP 9094. The broker security group alone can reach controller port 9095. No public listener or SSH ingress is required.
 3. Cloud-init installs Docker and systemd units. The host service waits by retrying until the [NVMe serial matches the expected EBS volume](https://docs.aws.amazon.com/ebs/latest/userguide/identify-nvme-ebs-device.html). It checks the disk for signatures and partitions before creating XFS. Kafka formats only an empty data directory. Preserve the volume, node number, hostname and cluster identity together.
 4. Broker 1 initializes a random cluster ID, broker password, separate worker passwords and a shared self-signed TLS identity covering all broker DNS names. The private material belongs to the broker secret. Only the initial broker role can publish secrets. Both worker secrets carry username, password and the public certificate in base64 under ca. No private key is injected into ECS. Treat every broker as trusted with the entire cluster identity.
-5. Kafka 4.2.0 runs combined broker/controller nodes with a static KRaft quorum and [SASL/PLAIN over TLS](https://kafka.apache.org/42/security/authentication-using-sasl/). Hostname verification remains enabled. Broker 1 creates retryagain.execution.v1 and grants [topic and group ACLs](https://kafka.apache.org/42/security/authorization-and-acls/). Scheduler can write. Executor can read and use group retryagain-executor-v1. Auto creation and unclean leader election are disabled. Development has one replica and requires one acknowledgement from the in-sync set. Production has three replicas and requires at least two in sync with acks=all.
-6. Keep startServices false until the checks below pass. CloudFormation completion establishes infrastructure only. Topic creation is idempotent. Changing an existing topic's partition count, replication, retention or minimum ISR requires a separately reviewed Kafka admin change. User data runs on initial launch. Plan rolling host refreshes for script changes.
+5. Kafka 4.2.0 runs combined broker/controller nodes with a static KRaft quorum and [SASL/PLAIN over TLS](https://kafka.apache.org/42/security/authentication-using-sasl/). Hostname verification remains enabled. Broker 1 creates retryagain.execution.v1 and grants [topic and group ACLs](https://kafka.apache.org/42/security/authorization-and-acls/). Scheduler can write. Executor can read and use group retryagain-executor-v1. Auto creation and unclean leader election are disabled. A single-broker setup has one replica and requires one acknowledgement from the in-sync set. A replicated three-broker setup has three replicas and requires at least two in sync with acks=all.
+6. Wait for these checks to pass before runtime deployment. CloudFormation completion establishes infrastructure only. Topic creation is idempotent. Changing an existing topic's partition count, replication, retention or minimum ISR requires a separately reviewed Kafka admin change. User data runs on initial launch. Plan rolling host refreshes for script changes.
 
 For imported brokers configure both referenced secrets as JSON with username, password and ca. Use SYSTEM for a JVM-trusted chain or base64 of PEM for a private trust anchor. Confirm the cluster accepts SASL_SSL with PLAIN, permits the same execution topic and group operations and has hostname-valid certificates. Local Compose retains PLAINTEXT without credentials.
 
@@ -38,10 +38,10 @@ CloudWatch RetryAgain/Kafka publishes Ready per broker every minute. Five consec
 
 ## Recovery and teardown rehearsal
 
-1. Use an isolated test account and synthetic references. Record acknowledged offsets. Confirm dev downtime is acceptable. In production keep a quorum and change only one broker at a time.
+1. Use an isolated test account and synthetic references. Record acknowledged offsets. Confirm single-broker downtime is acceptable. In replicated clusters keep a quorum and change only one broker at a time.
 2. Stop the broker service, check for other users of the volume and unmount it cleanly before detaching. Use a reviewed infrastructure change for the same node in the same AZ, retaining its EBS volume and DNS record. Verify no competing attachment or running writer. Never force a detach or reformat an unrecognized disk.
-3. During the production outage verify a new write with acks=all succeeds. Allow DNS caches to expire after replacement. Compare metadata and offsets, verify the replacement catches up, then consume the acknowledged references. Require full ISR and healthy metrics before touching another node. If a check fails, stop the rollout, preserve the disk and restore the previous host configuration and matching identity.
-4. Stop dependent workers and remove runtime stacks first. Follow [retention and teardown](README.md#cost-and-teardown). Verify dev cleanup, production retention and continued availability of imported endpoints. Record retained volumes, snapshots, secrets and remaining costs.
+3. During the simulated outage verify a new write with acks=all succeeds. Allow DNS caches to expire after replacement. Compare metadata and offsets, verify the replacement catches up, then consume the acknowledged references. Require full ISR and healthy metrics before touching another node. If a check fails, stop the rollout, preserve the disk and restore the previous host configuration and matching identity.
+4. Stop dependent workers and remove runtime stacks first. Follow [retention and teardown](README.md#cost-and-teardown). Verify cleanup, configured retention and continued availability of imported endpoints. Record retained volumes, snapshots, secrets and remaining costs.
 
 ## Encrypted disk first boot
 

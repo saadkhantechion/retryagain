@@ -8,13 +8,13 @@ import {
   aws_logs as logs,
 } from "aws-cdk-lib";
 import { Construct } from "constructs";
-import { Settings } from "./config";
+import { Settings } from "../../common/config";
 import { network } from "./network";
 import { postgres } from "./postgres";
 import { kafka } from "./kafka";
 
-import { read, publish, props, tag } from "./parameters";
-export class PrerequisiteStack extends Stack {
+import { read, publish, props, tag } from "../../common/parameters";
+export class FoundationStack extends Stack {
   // Resolve AZs in CloudFormation, even for account-bound stacks synthesized offline.
   private readonly placement: Settings["network"];
   override get availabilityZones(): string[] {
@@ -28,7 +28,7 @@ export class PrerequisiteStack extends Stack {
     super(scope, id, props(c));
     this.placement = c.network;
     tag(this, c);
-    const prod = c.environment === "prod";
+    const protectData = c.protectData;
     const out = (group: string, key: string, value: string) => {
       new CfnOutput(this, key, { value });
       publish(this, c, group + "/" + key, value);
@@ -67,10 +67,7 @@ export class PrerequisiteStack extends Stack {
       runtime("ApplicationSecretArn", db.applicationSecretArn);
     if (db.migrationSecretArn)
       runtime("MigrationSecretArn", db.migrationSecretArn);
-    if (db.ownerSecretArn)
-      new CfnOutput(this, "DatabaseOwnerSecretArn", {
-        value: db.ownerSecretArn,
-      });
+    if (db.ownerSecretArn) runtime("DatabaseOwnerSecretArn", db.ownerSecretArn);
     if (queue) {
       runtime(
         "KafkaBootstrapServers",
@@ -93,7 +90,7 @@ export class PrerequisiteStack extends Stack {
       queue && "workerLogins" in queue ? (queue.workerLogins ?? {}) : {};
     for (const [key, arn] of Object.entries(logins))
       runtime(key + "KafkaSecretArn", arn);
-    const removal = prod ? RemovalPolicy.RETAIN : RemovalPolicy.DESTROY;
+    const removal = protectData ? RemovalPolicy.RETAIN : RemovalPolicy.DESTROY;
     const components = [
       "Migrator",
       "Receiver",
@@ -108,14 +105,37 @@ export class PrerequisiteStack extends Stack {
         imageScanOnPush: true,
         imageTagMutability: ecr.TagMutability.IMMUTABLE,
         removalPolicy: removal,
-        emptyOnDelete: !prod,
+        emptyOnDelete: !protectData,
       });
       const group = new logs.LogGroup(this, name + "Logs", {
-        retention: prod
+        retention: protectData
           ? logs.RetentionDays.THREE_MONTHS
           : logs.RetentionDays.ONE_WEEK,
         removalPolicy: removal,
       });
+      runtime(name + "RepositoryUri", repository.repositoryUri);
+      runtime(name + "LogGroupName", group.logGroupName);
+      if (name === "Archive") {
+        const role = new iam.Role(this, "ArchiveExecution", {
+          assumedBy: new iam.ServicePrincipal("lambda.amazonaws.com"),
+        });
+        role.addToPolicy(
+          new iam.PolicyStatement({
+            actions: [
+              "ec2:CreateNetworkInterface",
+              "ec2:DescribeNetworkInterfaces",
+              "ec2:DescribeSubnets",
+              "ec2:DeleteNetworkInterface",
+              "ec2:AssignPrivateIpAddresses",
+              "ec2:UnassignPrivateIpAddresses",
+            ],
+            resources: ["*"],
+          }),
+        );
+        group.grantWrite(role);
+        runtime("ArchiveExecutionRoleArn", role.roleArn);
+        continue;
+      }
       const tasks = new iam.ServicePrincipal("ecs-tasks.amazonaws.com");
       const execution = new iam.Role(this, name + "Execution", {
         assumedBy: tasks,
@@ -140,8 +160,24 @@ export class PrerequisiteStack extends Stack {
           resources: secrets,
         }),
       );
-      runtime(name + "RepositoryUri", repository.repositoryUri);
-      runtime(name + "LogGroupName", group.logGroupName);
+      if (name === "Migrator" && db.ownerSecretArn) {
+        const setup = new iam.Role(this, "DatabaseSetupExecution", {
+          assumedBy: tasks,
+        });
+        repository.grantPull(setup);
+        group.grantWrite(setup);
+        setup.addToPolicy(
+          new iam.PolicyStatement({
+            actions: ["secretsmanager:GetSecretValue"],
+            resources: [
+              db.ownerSecretArn,
+              db.applicationSecretArn!,
+              db.migrationSecretArn!,
+            ],
+          }),
+        );
+        runtime("DatabaseSetupExecutionRoleArn", setup.roleArn);
+      }
       runtime(name + "ExecutionRoleArn", execution.roleArn);
       runtime(name + "TaskRoleArn", task.roleArn);
     }

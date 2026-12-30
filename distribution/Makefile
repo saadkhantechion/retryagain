@@ -1,8 +1,14 @@
-.PHONY: verify onprem-prerequisite-synth onprem-prerequisite-deploy onprem-runtime-synth onprem-runtime-deploy onprem-runtime-publish onprem-runtime-migrate
-export ENV CONFIG POSTGRES_CA SERVICE
+.PHONY: verify cdk-preflight foundation-synth foundation-deploy runtime-synth runtime-deploy runtime-build
+export POD_NAME AWS_ACCOUNT_ID POSTGRES_CA VERSION
 
 verify:
 	shasum -a 256 -c SHA256SUMS
 
-onprem-prerequisite-synth onprem-prerequisite-deploy onprem-runtime-synth onprem-runtime-deploy onprem-runtime-publish onprem-runtime-migrate:
+foundation-synth foundation-deploy runtime-synth runtime-deploy:
 	bash cdk/run.sh $@
+
+cdk-preflight:
+	bash cdk/run.sh preflight
+
+runtime-build:
+	@export VERSION="$$(cat RUNTIME_VERSION)" && bash cdk/run.sh runtime-build && echo "VERSION=$$VERSION"

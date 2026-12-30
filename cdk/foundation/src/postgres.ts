@@ -5,13 +5,13 @@ import {
   aws_rds as rds,
 } from "aws-cdk-lib";
 import { credentials } from "./credentials";
-import { Settings } from "./config";
+import { Settings } from "../../common/config";
 import { Network } from "./network";
 
 export function postgres(stack: Stack, c: Settings, n: Network) {
   const spec = c.postgres;
   if (spec.mode === "existing") return spec;
-  const prod = c.environment === "prod";
+  const protectData = c.protectData;
   const group = new ec2.SecurityGroup(stack, "PostgresGroup", {
     vpc: n.vpc,
     allowAllOutbound: false,
@@ -50,7 +50,9 @@ export function postgres(stack: Stack, c: Settings, n: Network) {
     enableCloudwatchLogsExports: ["postgresql"],
     autoMinorVersionUpgrade: true,
   });
-  db.applyRemovalPolicy(prod ? RemovalPolicy.SNAPSHOT : RemovalPolicy.DESTROY);
+  db.applyRemovalPolicy(
+    protectData ? RemovalPolicy.SNAPSHOT : RemovalPolicy.DESTROY,
+  );
   return {
     host: db.attrEndpointAddress,
     port: 5432,
@@ -59,13 +61,13 @@ export function postgres(stack: Stack, c: Settings, n: Network) {
       stack,
       "ApplicationLogin",
       "ra_app",
-      prod,
+      protectData,
     ),
     migrationSecretArn: credentials(
       stack,
       "MigrationLogin",
       "ra_migrator",
-      prod,
+      protectData,
     ),
     ownerSecretArn: db.attrMasterUserSecretSecretArn,
   };

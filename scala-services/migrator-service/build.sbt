@@ -16,6 +16,7 @@ libraryDependencies ++= Seq(
 
 executableScriptName := "retryagain-migrator"
 Docker / packageName := executableScriptName.value
-Docker / version     := "local"
+Docker / version     := version.value
 dockerBaseImage      := "eclipse-temurin:21-jre"
 dockerUpdateLatest   := false
+libraryDependencies += "org.scalikejdbc" %% "scalikejdbc" % "4.3.5"

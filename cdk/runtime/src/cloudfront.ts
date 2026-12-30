@@ -1,3 +1,4 @@
+import { resourcePrefix } from "../../common/names";
 import {
   Stack,
   aws_cloudfront as cf,
@@ -10,6 +11,7 @@ export const originPrefixList = "pl-3b927c52";
 
 export function cloudfront(
   stack: Stack,
+  pod: string,
   lb: alb.CfnLoadBalancer,
   listener: alb.CfnListener,
   addresses: string[],
@@ -40,7 +42,7 @@ export function cloudfront(
   });
   const origin = new cf.CfnVpcOrigin(stack, "PrivateOrigin", {
     vpcOriginEndpointConfig: {
-      name: stack.stackName + "-origin",
+      name: resourcePrefix(pod, "runtime") + "-origin",
       arn: lb.ref,
       httpPort: 80,
       httpsPort: 443,
