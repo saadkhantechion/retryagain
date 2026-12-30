@@ -98,6 +98,7 @@ export class PrerequisiteStack extends Stack {
       "Migrator",
       "Receiver",
       "Management",
+      "Archive",
       "Scheduler",
       "Executor",
       ...Object.keys(logins).filter((k) => k !== "Receiver"),

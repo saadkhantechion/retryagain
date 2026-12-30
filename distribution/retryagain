@@ -31,7 +31,7 @@ export RETRYAGAIN_DATABASE="$database"
 quiet_db() {
   local live
   live=$(dc --profile migration ps --status running --services)
-  if grep -Eq '^(management|api|scheduler|executor|bulk-retry-worker|kafka-receiver|migrator)$' <<<"$live"; then
+  if grep -Eq '^(management|api|archive|scheduler|executor|bulk-retry-worker|kafka-receiver|migrator)$' <<<"$live"; then
     echo "Stop application writes before database maintenance" >&2
     exit 1
   fi
@@ -46,8 +46,8 @@ case "$action" in
   up)
     dc up -d --wait db
     [[ $(db psql -X -U postgres -d "$database" -Atc "SELECT count(*) FROM retryagain.flyway_schema_history WHERE success") -gt 0 ]] || { echo "Run migrate before startup" >&2; exit 1; }
-    dc up -d --wait --wait-timeout 150 --no-build --pull missing db kafka api management scheduler executor bulk-retry-worker kafka-receiver console ;;
-  stop) dc stop console api management bulk-retry-worker kafka-receiver executor scheduler ;;
+    dc up -d --wait --wait-timeout 150 --no-build --pull missing db kafka api management archive scheduler executor bulk-retry-worker kafka-receiver console ;;
+  stop) dc stop console api management bulk-retry-worker kafka-receiver executor scheduler archive ;;
   down) dc down ;;
   backup)
     quiet_db

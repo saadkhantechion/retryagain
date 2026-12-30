@@ -1,6 +1,6 @@
 # Scheduler design
 
-[Milestones](../PROGRESS.md) · [Management API](CALLBACKS_AND_POLICIES.md) · [Lifecycle scenarios](../scala-services/acceptance-tests/src/test/resources/cucumber/features/RetryLifecycle.feature)
+[Milestones](../PROGRESS.md) · [Management API](CALLBACKS_AND_POLICIES.md) · [Lifecycle scenarios](../scala-services/cucumber-tests/src/test/resources/cucumber/features/RetryLifecycle.feature)
 
 The receiver registers work. The scheduler decides when it can run. The executor delivers a callback. Only the originating application can report business success. PostgreSQL owns retry state and Kafka carries references.
 

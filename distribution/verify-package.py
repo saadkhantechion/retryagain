@@ -6,7 +6,7 @@ from pathlib import Path
 version = sys.argv[1]
 if Path("VERSION").read_text().strip() != version:
     sys.exit("Wrong release version")
-expected = {"receiver", "management", "bulk-retry-worker", "kafka-receiver", "executor", "scheduler", "migrator"}
+expected = {"receiver", "management", "bulk-retry-worker", "kafka-receiver", "executor", "scheduler", "archive", "migrator"}
 if {p.name for p in Path("images").iterdir()} != expected:
     sys.exit("Unexpected image set")
 manifest = {line.split("  ", 1)[1] for line in Path("SHA256SUMS").read_text().splitlines()}

@@ -1,6 +1,6 @@
 # RetryAgain · customer installation
 
-This candidate is for internal evaluation. Read [redistribution review](REDISTRIBUTION.md) before sharing it. The package contains seven sbt-native-packager Docker build contexts, compiled console, PostgreSQL setup, Compose operations and the OnPrem CDK apps. Scala and sbt are only needed at build time. External images and npm packages require network access. Review and pin approved image digests before production use.
+This candidate is for internal evaluation. Read [redistribution review](REDISTRIBUTION.md) before sharing it. The package contains eight sbt-native-packager Docker build contexts, compiled console, PostgreSQL setup, Compose operations and the OnPrem CDK apps. Scala and sbt are only needed at build time. External images and npm packages require network access. Review and pin approved image digests before production use.
 
 ## Verify and install
 

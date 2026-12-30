@@ -254,12 +254,15 @@
           "nextRun": {
             "format": "date-time",
             "type": "string"
+          },
+          "paused": {
+            "type": "boolean"
           }
         },
         "required": [
           "ageDays",
           "everyHours",
-          "nextRun"
+          "paused"
         ],
         "type": "object"
       },
@@ -1439,6 +1442,31 @@
         ],
         "type": "object"
       },
+      "PauseArchiveScheduleResponseContent": {
+        "properties": {
+          "ageDays": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "everyHours": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "nextRun": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "paused": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "ageDays",
+          "everyHours",
+          "paused"
+        ],
+        "type": "object"
+      },
       "PauseGroupRequestContent": {
         "properties": {
           "reason": {
@@ -1883,6 +1911,31 @@
         ],
         "type": "object"
       },
+      "ResumeArchiveScheduleResponseContent": {
+        "properties": {
+          "ageDays": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "everyHours": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "nextRun": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "paused": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "ageDays",
+          "everyHours",
+          "paused"
+        ],
+        "type": "object"
+      },
       "ResumeGroupRequestContent": {
         "properties": {
           "reason": {
@@ -2103,12 +2156,15 @@
           "nextRun": {
             "format": "date-time",
             "type": "string"
+          },
+          "paused": {
+            "type": "boolean"
           }
         },
         "required": [
           "ageDays",
           "everyHours",
-          "nextRun"
+          "paused"
         ],
         "type": "object"
       },
@@ -3025,6 +3081,94 @@
           }
         },
         "summary": "Set Archive Schedule",
+        "tags": [
+          "ArchiveApi"
+        ]
+      }
+    },
+    "/management/archives/schedule/pause": {
+      "post": {
+        "description": "Requires retryagain.manage. Send Content-Type: application/json; version=1.0 even for an empty body.",
+        "operationId": "PauseArchiveSchedule",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PauseArchiveScheduleResponseContent"
+                }
+              }
+            },
+            "description": "PauseArchiveSchedule 200 response"
+          },
+          "401": {
+            "description": "Missing or invalid bearer token"
+          },
+          "403": {
+            "description": "Insufficient permissions or service mismatch"
+          },
+          "404": {
+            "description": "ArchiveScheduleMissing 404 response"
+          },
+          "415": {
+            "description": "Unsupported Content-Type or API version"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StorageFailureErrorPayload"
+                }
+              }
+            },
+            "description": "StorageFailure 500 response"
+          }
+        },
+        "summary": "Pause Archive Schedule",
+        "tags": [
+          "ArchiveApi"
+        ]
+      }
+    },
+    "/management/archives/schedule/resume": {
+      "post": {
+        "description": "Requires retryagain.manage. Send Content-Type: application/json; version=1.0 even for an empty body.",
+        "operationId": "ResumeArchiveSchedule",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResumeArchiveScheduleResponseContent"
+                }
+              }
+            },
+            "description": "ResumeArchiveSchedule 200 response"
+          },
+          "401": {
+            "description": "Missing or invalid bearer token"
+          },
+          "403": {
+            "description": "Insufficient permissions or service mismatch"
+          },
+          "404": {
+            "description": "ArchiveScheduleMissing 404 response"
+          },
+          "415": {
+            "description": "Unsupported Content-Type or API version"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StorageFailureErrorPayload"
+                }
+              }
+            },
+            "description": "StorageFailure 500 response"
+          }
+        },
+        "summary": "Resume Archive Schedule",
         "tags": [
           "ArchiveApi"
         ]

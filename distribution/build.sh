@@ -11,8 +11,8 @@ file=$output/$name.tar.gz
 work=$(mktemp -d "$output/.stage.XXXXXXXX")
 trap 'rm -rf "$work"' EXIT
 make retry-console-build
-(cd scala-services && sbt --server 'show migrator/Docker/stage' 'show management/Docker/stage' \
- 'show receiver/Docker/stage' 'show scheduler/Docker/stage' 'show executor/Docker/stage' 'show bulkRetryWorker/Docker/stage' 'show kafkaReceiver/Docker/stage') | tee "$work/stage.log"
+(cd scala-services && sbt --server 'show migratorService/Docker/stage' 'show managementService/Docker/stage' \
+ 'show receiverService/Docker/stage' 'show archiveService/Docker/stage' 'show schedulerService/Docker/stage' 'show executorService/Docker/stage' 'show bulkRetryWorkerService/Docker/stage' 'show kafkaReceiverService/Docker/stage') | tee "$work/stage.log"
 python3 distribution/package.py "$version" "$work/stage.log" "$work/$name"
 COPYFILE_DISABLE=1 tar -czf "$work/$name.tar.gz" -C "$work" "$name"
 (cd "$work" && shasum -a 256 "$name.tar.gz" > "$name.tar.gz.sha256")

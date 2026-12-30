@@ -166,16 +166,17 @@ export function release(c: Runtime, target: string, action: string) {
         mkdirSync(conf, { recursive: true });
         copyFileSync(bundle, conf + "/postgres-ca.pem");
       } else {
+        const project = name + "Service";
         const result = execFileSync(
           "sbt",
           [
             "--server",
             "set " +
-              name +
+              project +
               " / Universal / sourceDirectory := file(" +
               JSON.stringify(dir + "/files") +
               ")",
-            "show " + name + "/Docker/stage",
+            "show " + project + "/Docker/stage",
           ],
           {
             cwd: "../scala-services",

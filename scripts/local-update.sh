@@ -9,11 +9,11 @@ case "$service" in
   retry-mgmt-service) module=management; port=8081; binding=MANAGEMENT_PORT ;;
   retry-receiver) module=receiver; port=8080; binding=RECEIVER_PORT ;;
   retry-console) service=retry-console; module=retry-console; port=8080; binding=CONSOLE_PORT ;;
-  scheduler|executor|kafka-receiver|bulk-retry-worker)
+  archive|scheduler|executor|kafka-receiver|bulk-retry-worker)
     module=$service
     if [[ "$service" == "bulk-retry-worker" ]]; then module=bulkRetryWorker; fi
     if [[ "$service" == "kafka-receiver" ]]; then module=kafkaReceiver; fi
-    (cd scala-services && sbt --server "$module/Docker/publishLocal")
+    (cd scala-services && sbt --server "${module}Service/Docker/publishLocal")
     compose up -d --no-deps --force-recreate --wait "$service"
     exit 0 ;;
   *) echo 'Choose a service using make help.' >&2; exit 2 ;;
@@ -38,7 +38,7 @@ else
     if [[ "$setting" == RETRYAGAIN_AUTH_ISSUER || "$setting" == RETRYAGAIN_AUTH_AUDIENCE ]]; then test -n "$value"; fi
     export "$setting=$value"
   done
-  (cd scala-services && sbt --server "$module/Docker/publishLocal")
+  (cd scala-services && sbt --server "${module}Service/Docker/publishLocal")
 fi
 
 compose up -d --no-deps --force-recreate --wait --wait-timeout 120 "$service"

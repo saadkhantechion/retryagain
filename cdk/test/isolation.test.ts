@@ -54,9 +54,9 @@ for (const stage of ["dev", "prod"]) {
     p.resourceCountIs("AWS::EC2::VPC", 1);
     p.resourceCountIs("AWS::RDS::DBInstance", 1);
     p.resourceCountIs("AWS::EC2::Instance", stage === "prod" ? 3 : 1);
-    p.resourceCountIs("AWS::ECR::Repository", 5);
-    r.resourceCountIs("AWS::ECS::Service", 4);
-    r.resourceCountIs("AWS::ECS::TaskDefinition", 5);
+    p.resourceCountIs("AWS::ECR::Repository", 6);
+    r.resourceCountIs("AWS::ECS::Service", 5);
+    r.resourceCountIs("AWS::ECS::TaskDefinition", 6);
     assert.deepEqual(references(p), []);
     for (const key of references(r)) assert.ok(published(p).includes(key));
   });
@@ -74,7 +74,7 @@ test("active sizing, service selection, image tag and scaling come from JSON", (
     maxCount: 7,
   });
   const t = synth("onprem", "runtime", c);
-  t.resourceCountIs("AWS::ECS::Service", 3);
+  t.resourceCountIs("AWS::ECS::Service", 4);
   t.resourceCountIs("AWS::S3::Bucket", 0);
   t.hasResourceProperties("AWS::ECS::TaskDefinition", {
     Cpu: "2048",
@@ -544,8 +544,8 @@ test("Optional ingestion and bulk services have dedicated logins and matching re
     r.services[key] = { ...r.services.executor, enabled: true };
   const base = synth("onprem", "prerequisite", p);
   const app = synth("onprem", "runtime", r);
-  base.resourceCountIs("AWS::ECR::Repository", 7);
-  app.resourceCountIs("AWS::ECS::Service", 6);
+  base.resourceCountIs("AWS::ECR::Repository", 8);
+  app.resourceCountIs("AWS::ECS::Service", 7);
   const keys = published(base);
   for (const key of references(app)) assert.ok(keys.includes(key), key);
   for (const name of ["Receiver", "KafkaReceiver", "BulkRetryWorker"]) {

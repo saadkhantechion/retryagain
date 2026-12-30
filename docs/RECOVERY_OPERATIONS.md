@@ -49,7 +49,7 @@ Invalid reasons return 400. Missing credentials return 401 and insufficient scop
 
 Run `make operator-demo` at the project root with Docker running and the Scala toolchain active. It runs the isolated [recovery demo](../README.md#recovery-demo), looks up the timed-out transaction by correlation ID, verifies denial while paused, resumes, requests one replay and checks the new delivery and SUCCESS acknowledgment. It verifies the audit entries and rejection after success. The disposable project is removed on exit.
 
-The sequential [RecoveryOperations.feature](../scala-services/acceptance-tests/src/test/resources/cucumber/features/RecoveryOperations.feature) suite uses the in-memory management routes with PostgreSQL. Its concurrency scenario submits two requests for the same revision within one When step.
+The sequential [RecoveryOperations.feature](../scala-services/cucumber-tests/src/test/resources/cucumber/features/RecoveryOperations.feature) suite uses the in-memory management routes with PostgreSQL. Its concurrency scenario submits two requests for the same revision within one When step.
 
 ## Bulk retry
 

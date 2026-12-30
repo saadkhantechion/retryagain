@@ -251,6 +251,42 @@
           }
         },
         {
+          "name": "PauseArchiveSchedule",
+          "request": {
+            "description": "Requires retryagain.manage. Send Content-Type: application/json; version=1.0 even for an empty body.",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{operatorToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json; version=1.0"
+              }
+            ],
+            "method": "POST",
+            "url": "{{managementUrl}}/management/archives/schedule/pause"
+          }
+        },
+        {
+          "name": "ResumeArchiveSchedule",
+          "request": {
+            "description": "Requires retryagain.manage. Send Content-Type: application/json; version=1.0 even for an empty body.",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{operatorToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json; version=1.0"
+              }
+            ],
+            "method": "POST",
+            "url": "{{managementUrl}}/management/archives/schedule/resume"
+          }
+        },
+        {
           "name": "ListBulkOperations",
           "request": {
             "description": "Requires retryagain.manage.",

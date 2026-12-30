@@ -5,7 +5,13 @@ cd "$(dirname "$0")"
 # Each run owns a fresh database, including when two builds run concurrently.
 project="retryagain-ftests-$(uuidgen | tr '[:upper:]' '[:lower:]')"
 compose=(docker compose -p "$project" -f compose-ftests.yaml)
-export POSTGRES_PORT=0 POSTGRES_PASSWORD=demo
+if [[ ${1:-} == --archive-lambda ]]; then
+  compose+=(-f floci-poc/compose.yaml)
+  export CUCUMBER_FEATURES=classpath:cucumber/features/ArchiveSchedule.feature
+  export ARCHIVE_LAMBDA_ZIP="$PWD/archive-service/target/archive-lambda.zip"
+  sbt --server 'archiveService/lambdaZip'
+fi
+export FLOCI_PORT=0 POSTGRES_PORT=0 POSTGRES_PASSWORD=demo
 
 cleanup() {
   local result=$?
@@ -20,5 +26,7 @@ trap 'exit 143' TERM
 "${compose[@]}" up -d --wait --wait-timeout 60
 db=$("${compose[@]}" port db 5432)
 export POSTGRES_URL="jdbc:postgresql://$db/retryagain_ftests"
+floci=$("${compose[@]}" port floci 4566)
+export FLOCI_ENDPOINT="http://$floci"
 # Start a fresh sbt JVM to inherit the port assigned for this run.
-sbt --server 'acceptanceTests/testOnly cucumber.features.CucumberTestRunner'
+sbt --server 'cucumberTests/testOnly cucumber.features.CucumberTestRunner'

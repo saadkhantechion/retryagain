@@ -376,7 +376,7 @@ const runtime = base
         code: "custom",
         message: "Console requires its administration service",
       });
-    const valid = ["receiver", "management", "scheduler", "executor"];
+    const valid = ["receiver", "management", "archive", "scheduler", "executor"];
     if (c.ingressService) valid.push("kafkaReceiver", "bulkRetryWorker");
     if (
       Object.keys(c.services).length !== valid.length ||

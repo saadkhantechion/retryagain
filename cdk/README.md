@@ -21,6 +21,8 @@ TypeScript compiles into `cdk/generated/dist/`. Review the assembly under `cdk/g
 
 ## Configuration and deployment
 
+For an existing runtime profile, add `services.archive` from the matching example and set its image tag for the release. Deploy the prerequisite changes first to provision the archive repository and roles. Publish the archive image before starting the runtime. The archive task polls PostgreSQL and has no public endpoint or Kafka credentials.
+
 Copy the matching JSON profile to a private `*.local.json` file. ENV defaults to dev. CONFIG accepts absolute or repository-relative paths and takes precedence over ENV, including the environment in the file. Set aws.accountName for identification and tagging, aws.accountId as a 12-digit string and aws.region for the deployment target. Keep secrets in Secrets Manager and supply only references.
 
 For deployment use the same Make prefix with `-deploy CONFIG=/absolute/path/to/profile.local.json`. This requires host Node.js, AWS CLI credentials and a bootstrapped account and region. The wrapper rejects the example account, checks [STS caller identity](https://docs.aws.amazon.com/cli/latest/reference/sts/get-caller-identity.html) and verifies the single synthesized stack, region and account. Direct CDK CLI deployment bypasses the wrapper.

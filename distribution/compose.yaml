@@ -62,6 +62,13 @@ services:
     healthcheck:
       <<: *probe
       test: ["CMD","bash","-c","echo > /dev/tcp/localhost/8081"]
+  archive:
+    image: retryagain-archive:@VERSION@
+    build: ./images/archive
+    environment:
+      <<: *db
+      ARCHIVE_BATCH_SIZE: ${ARCHIVE_BATCH_SIZE:-100}
+      ARCHIVE_POLL_INTERVAL: ${ARCHIVE_POLL_INTERVAL:-10 seconds}
   scheduler:
     image: retryagain-scheduler:@VERSION@
     build: ./images/scheduler

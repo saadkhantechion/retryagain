@@ -2,7 +2,12 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Archive, CalendarClock, RefreshCw, Search } from "lucide-react";
 import { api } from "./api";
 
-type Schedule = { ageDays: number; everyHours: number; nextRun: string };
+type Schedule = {
+  ageDays: number;
+  everyHours: number;
+  paused: boolean;
+  nextRun?: string;
+};
 type Run = {
   id: string;
   trigger: string;
@@ -176,10 +181,13 @@ export function Archives({
                   schedule.everyHours +
                   " hours for records resolved at least " +
                   schedule.ageDays +
-                  " days ago. Next run " +
-                  local(schedule.nextRun) +
-                  "."
-                : "No schedule. The first run starts one interval after you save."}
+                  " days ago." +
+                  (schedule.paused
+                    ? " Schedule paused."
+                    : schedule.nextRun
+                      ? " Next run " + local(schedule.nextRun) + "."
+                      : " Schedule enabled.")
+                : "No recurring schedule."}
             </p>
             <div className="client-fields">
               <label>
@@ -223,12 +231,25 @@ export function Archives({
                 <button
                   onClick={() =>
                     act(async () => {
-                      await request("/archives/schedule", "DELETE");
-                      return "Schedule disabled. Any active run will finish.";
+                      const action = schedule.paused ? "resume" : "pause";
+                      await request("/archives/schedule/" + action, "POST");
+                      return schedule.paused ? "Schedule resumed." : "Schedule paused.";
                     })
                   }
                 >
-                  Disable
+                  {schedule.paused ? "Resume" : "Pause"}
+                </button>
+              )}
+              {schedule && (
+                <button
+                  onClick={() =>
+                    act(async () => {
+                      await request("/archives/schedule", "DELETE");
+                      return "Schedule removed.";
+                    })
+                  }
+                >
+                  Remove schedule
                 </button>
               )}
             </div>
