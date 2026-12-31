@@ -1,7 +1,9 @@
+import { resourcePrefix } from "../../common/names";
 import {
   Stack,
   RemovalPolicy,
   CfnOutput,
+  CfnWaitCondition,
   aws_ec2 as ec2,
   aws_iam as iam,
   aws_route53 as dns,
@@ -10,7 +12,7 @@ import {
   aws_cloudwatch as cw,
 } from "aws-cdk-lib";
 import { Network } from "./network";
-import { Settings } from "./config";
+import { Settings } from "../../common/config";
 import { aws_secretsmanager as sm } from "aws-cdk-lib";
 import { bootstrap } from "./bootstrap";
 
@@ -18,7 +20,7 @@ export function kafka(stack: Stack, c: Settings, n: Network) {
   const spec = c.kafka;
   if (!spec || !n.workers) throw Error("Kafka requires a worker network");
   if (spec.mode === "existing") return spec;
-  const prod = c.environment === "prod";
+  const protectData = c.protectData;
   const group = new ec2.SecurityGroup(stack, "BrokerGroup", {
     vpc: n.vpc,
     allowAllOutbound: false,
@@ -37,13 +39,14 @@ export function kafka(stack: Stack, c: Settings, n: Network) {
   );
   const zone = new dns.PrivateHostedZone(stack, "BrokerZone", {
     vpc: n.vpc,
-    zoneName: "kafka." + c.environment + ".retryagain.internal",
+    zoneName:
+      resourcePrefix(c.pod, "foundation") + "-kafka.retryagain.internal",
   });
   // Empty until the first broker publishes credentials with the cluster trust anchor.
   function secret(id: string) {
     const resource = new sm.CfnSecret(stack, id);
     resource.applyRemovalPolicy(
-      prod ? RemovalPolicy.RETAIN : RemovalPolicy.DESTROY,
+      protectData ? RemovalPolicy.RETAIN : RemovalPolicy.DESTROY,
     );
     return resource.ref;
   }
@@ -59,6 +62,11 @@ export function kafka(stack: Stack, c: Settings, n: Network) {
   const identity = secret("BrokerIdentity");
   const producerSecretArn = secret("ProducerLogin");
   const consumerSecretArn = secret("ConsumerLogin");
+  // A signal on the instance itself would deadlock its volume attachment and DNS.
+  const ready = new CfnWaitCondition(stack, "KafkaReady", {});
+  ready.cfnOptions.creationPolicy = {
+    resourceSignal: { count: 1, timeout: "PT25M" },
+  };
   function profileFor(primary: boolean) {
     const role = new iam.Role(stack, primary ? "BrokerRole" : "ReplicaRole", {
       assumedBy: new iam.ServicePrincipal("ec2.amazonaws.com"),
@@ -96,6 +104,22 @@ export function kafka(stack: Stack, c: Settings, n: Network) {
         },
       }),
     );
+    role.addToPolicy(
+      new iam.PolicyStatement({
+        actions: [
+          "cloudformation:DescribeStacks",
+          ...(primary ? ["cloudformation:SignalResource"] : []),
+        ],
+        resources: [stack.stackId],
+      }),
+    );
+    role.addToPolicy(
+      new iam.PolicyStatement({
+        actions: ["ec2:DescribeVolumes"],
+        resources: ["*"],
+        conditions: { StringEquals: { "aws:RequestedRegion": c.aws.region } },
+      }),
+    );
     return new iam.CfnInstanceProfile(
       stack,
       primary ? "BrokerProfile" : "ReplicaProfile",
@@ -107,7 +131,11 @@ export function kafka(stack: Stack, c: Settings, n: Network) {
   const hosts = Array.from(
     { length: spec.brokerCount },
     (_, i) =>
-      "broker" + (i + 1) + ".kafka." + c.environment + ".retryagain.internal",
+      "broker" +
+      (i + 1) +
+      "." +
+      resourcePrefix(c.pod, "foundation") +
+      "-kafka.retryagain.internal",
   );
   const image = new CfnParameter(stack, "BrokerAmi", {
     type: "AWS::SSM::Parameter::Value<AWS::EC2::Image::Id>",
@@ -142,7 +170,12 @@ export function kafka(stack: Stack, c: Settings, n: Network) {
             },
           },
         ],
-        tags: [{ key: "Name", value: stack.stackName + "-" + id }],
+        tags: [
+          {
+            key: "Name",
+            value: resourcePrefix(c.pod, "foundation") + "-" + id,
+          },
+        ],
       });
       const data = new ec2.CfnVolume(stack, id + "Data", {
         // The persistent disk must not depend on the replaceable EC2 instance.
@@ -159,13 +192,16 @@ export function kafka(stack: Stack, c: Settings, n: Network) {
         size: spec.storageGb,
       });
       data.applyRemovalPolicy(
-        prod ? RemovalPolicy.RETAIN : RemovalPolicy.DESTROY,
+        protectData ? RemovalPolicy.RETAIN : RemovalPolicy.DESTROY,
       );
-      const label = stack.stackName + "-" + id;
+      const label = resourcePrefix(c.pod, "foundation") + "-" + id;
       instance.userData = bootstrap({
         REGION: c.aws.region,
         NODE: i + 1,
         VOLUME: data.ref,
+        STACK_ID: stack.stackId,
+        DISK_ID: stack.getLogicalId(data),
+        READY_ID: stack.getLogicalId(ready),
         ...(workerLogins
           ? {
               INGRESS_ARN: workerLogins.KafkaReceiver,
@@ -196,11 +232,12 @@ export function kafka(stack: Stack, c: Settings, n: Network) {
         comparisonOperator: "LessThanThreshold",
         treatMissingData: "breaching",
       });
-      new ec2.CfnVolumeAttachment(stack, id + "Attachment", {
+      const attachment = new ec2.CfnVolumeAttachment(stack, id + "Attachment", {
         instanceId: instance.ref,
         volumeId: data.ref,
         device: "/dev/sdf",
       });
+      ready.addResourceDependency(attachment);
       new dns.ARecord(stack, id + "Address", {
         zone,
         ttl: Duration.seconds(60),

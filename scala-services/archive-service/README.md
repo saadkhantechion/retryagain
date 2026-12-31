@@ -49,7 +49,7 @@ The ZIP is `archive-service/target/archive-lambda.zip`. Configure the target as 
 
 Each invocation opens a managed database pool and closes it on exit. Set the same PostgreSQL connection variables as the worker. Apply Flyway separately before use. Scheduled work uses the age supplied by management, falling back to `ARCHIVE_AGE_DAYS` (default 30 days), and performs up to `ARCHIVE_MAX_BATCHES` (default 100) batches of `ARCHIVE_BATCH_SIZE` transactions. Each batch commits separately. An existing active run takes precedence and keeps its original cutoff. A later invocation continues any unfinished run. Disabling a schedule prevents future dispatches. An in-flight invocation may finish.
 
-This entry point uses Scheduler for timing. It does not poll the database schedule. The standalone worker remains the Compose and current CDK entry point. Keep a single scheduling mechanism per deployment. The console controls the schedule selected by the management configuration. Manual invocation processes only the committed manual run named by its UUID. If the batch budget is exhausted while the schedule is paused, resume scheduling to continue the unfinished run.
+This entry point uses Scheduler for timing. It does not poll the database schedule. Compose uses the standalone worker. CDK uses the Java 21 Lambda image published by `make runtime-build`. Keep a single scheduling mechanism per deployment. The console controls the schedule selected by the management configuration. Manual invocation processes only the committed manual run named by its UUID. If the batch budget is exhausted while the schedule is paused, resume scheduling to continue the unfinished run.
 
 ## Standalone scheduling and progress
 

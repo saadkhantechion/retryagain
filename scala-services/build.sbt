@@ -1,3 +1,4 @@
+ThisBuild / version := sys.env.getOrElse("VERSION", "latest")
 ThisBuild / scalaVersion := "3.10.1"
 
 ThisBuild / semanticdbEnabled := true

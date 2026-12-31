@@ -1,5 +1,7 @@
 """Copy a short-lived pilot sender token without printing credentials."""
 import base64
+import os
+from pathlib import Path
 import json
 import subprocess
 import sys
@@ -20,15 +22,24 @@ class NoRedirect(urllib.request.HTTPRedirectHandler):
 
 
 def main():
+    pod = os.environ.get("POD_NAME")
+    if not pod:
+        sys.exit("Set POD_NAME.")
+    config = json.loads((Path(__file__).resolve().parents[1] / "cdk/config.json").read_text())
+    login = config["runtime"]["auth"].get("managedPool")
+    if not login or login["service"] != "BillingService":
+        sys.exit("Expected the managed BillingService pilot.")
+    account = aws("sts", "get-caller-identity")["Account"]
+    domain = f"qtxl-{pod}-rt-{login['prefix']}-{account}"
     stack = aws("cloudformation", "describe-stacks", "--stack-name",
-                "RetryAgain-onprem-runtime-dev")["Stacks"][0]
+                f"qtxl-{pod}-runtime")["Stacks"][0]
     out = {o["OutputKey"]: o["OutputValue"] for o in stack["Outputs"]}
     pool, client, url = out["UserPoolId"], out["SenderClientId"], out["TokenEndpoint"]
-    if url != "https://retryagain-dev-531035283906.auth.us-east-1.amazoncognito.com/oauth2/token":
+    if url != f"https://{domain}.auth.us-east-1.amazoncognito.com/oauth2/token":
         sys.exit("Unexpected pilot issuer.")
     app = aws("cognito-idp", "describe-user-pool-client", "--user-pool-id", pool,
               "--client-id", client)["UserPoolClient"]
-    if app["ClientName"] != "BillingService":
+    if app["ClientName"] != f"qtxl-{pod}-rt-senderclient":
         sys.exit("Unexpected sender service.")
     auth = base64.b64encode((client + ":" + app["ClientSecret"]).encode()).decode()
     body = urllib.parse.urlencode({"grant_type": "client_credentials",

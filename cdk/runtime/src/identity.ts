@@ -1,16 +1,17 @@
+import { resourcePrefix } from "../../common/names";
 import {
   Stack,
   CfnOutput,
   RemovalPolicy,
   aws_cognito as cognito,
 } from "aws-cdk-lib";
-import { Runtime } from "./common/config";
+import { Runtime } from "../../common/config";
 
 export function identity(stack: Stack, c: Runtime) {
   if (!("managedPool" in c.auth)) return { ...c.auth, sender: undefined };
   const spec = c.auth.managedPool;
   const pool = new cognito.CfnUserPool(stack, "PilotPool", {
-    userPoolName: stack.stackName + "-users",
+    userPoolName: resourcePrefix(c.pod, "runtime") + "-users",
     adminCreateUserConfig: { allowAdminCreateUserOnly: true },
     usernameConfiguration: { caseSensitive: false },
     mfaConfiguration: "ON",
@@ -32,11 +33,15 @@ export function identity(stack: Stack, c: Runtime) {
   pool.applyRemovalPolicy(RemovalPolicy.RETAIN);
   const issuer =
     "https://cognito-idp." + c.aws.region + ".amazonaws.com/" + pool.ref;
-  const domain =
-    "https://" + spec.prefix + ".auth." + c.aws.region + ".amazoncognito.com";
+  const domainPrefix = [
+    resourcePrefix(c.pod, "runtime"),
+    spec.prefix,
+    stack.account,
+  ].join("-");
+  const domain = `https://${domainPrefix}.auth.${c.aws.region}.amazoncognito.com`;
   new cognito.CfnUserPoolDomain(stack, "LoginDomain", {
     userPoolId: pool.ref,
-    domain: spec.prefix,
+    domain: domainPrefix,
   });
   for (const role of ["bootstrap", "member"])
     new cognito.CfnUserPoolGroup(stack, "UserGroup" + role, {

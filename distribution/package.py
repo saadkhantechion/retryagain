@@ -1,5 +1,5 @@
 """Assemble the customer distribution only from allowlisted build outputs."""
-import hashlib, json, re, shutil, sys
+import os, hashlib, json, re, shutil, sys
 from pathlib import Path
 
 root = Path(__file__).resolve().parents[1]
@@ -27,19 +27,19 @@ for name in ("migrator","archive","scheduler","executor","receiver","management"
     assert not list(dest.rglob("*.pem"))
 shutil.copytree(root/"retry-console/dist",out/"retry-console/dist")
 shutil.copy2(root/"retry-console/nginx.conf",out/"retry-console")
-# Customer distribution contains only the OnPrem entry points.
-for folder,pattern in (("common","*.ts"),("common","*.sh"),(".","*/src/app.ts"),(".","*/config/dev.json"),(".","*/config/prod.json"),(".","*/config/existing.example.json"),(".","runtime/config/cloudfront.example.json"),("runtime-contract","README.md")):
+(out/"scripts").mkdir(exist_ok=True)
+shutil.copy2(root/"scripts/runtime-build.sh",out/"scripts")
+shutil.copy2(root/"retry-console/Dockerfile",out/"retry-console")
+(out/"retry-console/Dockerfile.dockerignore").write_text("**\n!retry-console/\n!retry-console/dist/\n!retry-console/dist/**\n")
+# Include both platform apps and their shared helpers.
+for folder,pattern in (("common","*.ts"),("common","*.sh"),("foundation/src","*.ts"),("runtime/src","*.ts"),("runtime-contract","README.md")):
     for src in (root/"cdk"/folder).glob(pattern):
         dest=out/src.relative_to(root)
         dest.parent.mkdir(parents=True,exist_ok=True)
         shutil.copy2(src,dest)
-for item in ("identity.ts","preflight.ts","MS21.md","cdk.json","package.json","package-lock.json","tsconfig.json","run.sh","runtime.md","README.md","kafka.md"):
+for item in ("config.json","preflight.ts","MS21.md","cdk.json","package.json","package-lock.json","tsconfig.json","run.sh","runtime.md","README.md","kafka.md"):
     shutil.copy2(root/"cdk"/item,out/"cdk"/item)
-for path in (out/"cdk/runtime/config").glob("*.json"):
-    config=json.loads(path.read_text())
-    for service in [*config["services"].values(),config["migration"]]:
-        service["imageTag"]=version
-    path.write_text(json.dumps(config,indent=2)+"\n")
+(out/"RUNTIME_VERSION").write_text(os.environ["VERSION"]+"\n")
 for item in ("Makefile","README.md","REDISTRIBUTION.md"):
     shutil.copy2(root/"distribution"/item,out/item)
 shutil.copy2(root/"docs/authentication.md",out/"authentication.md")

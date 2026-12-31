@@ -37,7 +37,7 @@ db-down: ## Stop development PostgreSQL and retain its volume
 
 .PHONY: recovery-demo
 recovery-demo: ## Build and verify the full recovery loop in a disposable Compose project
-	cd scala-services && sbt --server migratorService/Docker/publishLocal managementService/Docker/publishLocal archiveService/Docker/publishLocal receiverService/Docker/publishLocal schedulerService/Docker/publishLocal executorService/Docker/publishLocal
+	cd scala-services && VERSION=local sbt --server migratorService/Docker/publishLocal managementService/Docker/publishLocal archiveService/Docker/publishLocal receiverService/Docker/publishLocal schedulerService/Docker/publishLocal executorService/Docker/publishLocal
 	bash scripts/check-recovery.sh
 
 .PHONY: readiness-demo
@@ -54,12 +54,12 @@ retry-console-build: ## Compile the console
 	cd retry-console && docker run --rm -v "$$PWD:/ui" -v "$$PWD/../console-login.ts:/console-login.ts:ro" -w /ui node:22-alpine sh -c 'npm ci --no-audit --no-fund && npm run build'
 
 console-up: console-build ## Start the console and configured management and receiver APIs on localhost
-	cd scala-services && sbt --server migratorService/Docker/publishLocal managementService/Docker/publishLocal archiveService/Docker/publishLocal receiverService/Docker/publishLocal
+	cd scala-services && VERSION=local sbt --server migratorService/Docker/publishLocal managementService/Docker/publishLocal archiveService/Docker/publishLocal receiverService/Docker/publishLocal
 	$(COMPOSE) --profile console up -d console archive
 
 .PHONY: console-demo
 console-demo: console-build ## Launch a disposable operator console with sample transactions
-	cd scala-services && sbt --server migratorService/Docker/publishLocal managementService/Docker/publishLocal archiveService/Docker/publishLocal receiverService/Docker/publishLocal
+	cd scala-services && VERSION=local sbt --server migratorService/Docker/publishLocal managementService/Docker/publishLocal archiveService/Docker/publishLocal receiverService/Docker/publishLocal
 	bash scripts/console-demo.sh
 
 .PHONY: console-down
@@ -69,7 +69,7 @@ console-down: ## Stop the console and APIs without removing database data
 LOCAL := docker compose -f local-compose.yaml
 .PHONY: local-build local-up local-down local-update local-ps local-token clients-demo
 local-build: retry-console-build ## Build all local services and the console
-	cd scala-services && sbt --server migratorService/Docker/publishLocal managementService/Docker/publishLocal archiveService/Docker/publishLocal receiverService/Docker/publishLocal kafkaReceiverService/Docker/publishLocal bulkRetryWorkerService/Docker/publishLocal schedulerService/Docker/publishLocal executorService/Docker/publishLocal
+	cd scala-services && VERSION=local sbt --server migratorService/Docker/publishLocal managementService/Docker/publishLocal archiveService/Docker/publishLocal receiverService/Docker/publishLocal kafkaReceiverService/Docker/publishLocal bulkRetryWorkerService/Docker/publishLocal schedulerService/Docker/publishLocal executorService/Docker/publishLocal
 
 local-up: local-build ## Start the complete retry stack on localhost
 	bash scripts/local-up.sh
@@ -89,49 +89,36 @@ local-update: ## Rebuild one service with SERVICE=retry-console, retry-mgmt-serv
 clients-demo: local-build ## Exercise local API client administration
 	bash scripts/check-clients.sh
 
-export CONFIG ENV
+export POD_NAME AWS_ACCOUNT_ID
 .PHONY: kafka-test
 kafka-test: ## Exercise private TLS Kafka ACLs and broker replacement locally
 	bash cdk/test/kafka.sh
 
-.PHONY: cdk-test cdk-prerequisite-test cdk-prerequisite-synth
+.PHONY: cdk-test cdk-preflight
 cdk-test: ## Validate CDK configuration and stack boundaries
 	bash cdk/run.sh test
+cdk-preflight: ## Check first-install settings
+	bash cdk/run.sh preflight
 
-cdk-prerequisite-test: cdk-test
-cdk-prerequisite-synth: ## Compatibility alias for OnPrem synthesis
-	CONFIG="$${CONFIG:-$${CDK_CONFIG:+cdk/prerequisite/$$CDK_CONFIG}}" bash cdk/run.sh onprem-prerequisite-synth
-
-.PHONY: onprem-prerequisite-synth onprem-prerequisite-deploy
-onprem-prerequisite-synth: ## Synthesize onprem-prerequisite with ENV or CONFIG
-	bash cdk/run.sh $@
-onprem-prerequisite-deploy: ## Verify AWS account and deploy onprem-prerequisite
+.PHONY: foundation-synth runtime-synth cdk-foundation-create cdk-runtime-create cdk-foundation-destroy cdk-runtime-destroy runtime-build
+foundation-synth runtime-synth cdk-foundation-create cdk-runtime-create cdk-foundation-destroy cdk-runtime-destroy: ## Run CDK operation with POD_NAME and optional AWS_ACCOUNT_ID
 	bash cdk/run.sh $@
 
-.PHONY: onprem-runtime-synth onprem-runtime-deploy
-onprem-runtime-synth: ## Synthesize onprem-runtime with ENV or CONFIG
-	bash cdk/run.sh $@
-onprem-runtime-deploy: ## Verify AWS account and deploy onprem-runtime
-	bash cdk/run.sh $@
+.PHONY: cdk-runtime-destroy
+cdk-runtime-destroy:
 
-.PHONY: onprem-runtime-publish onprem-runtime-migrate
-onprem-runtime-publish: ## Publish packaged images to ECR (POSTGRES_CA=/path/to/bundle.pem, optional SERVICE)
-	bash cdk/run.sh $@
-
-onprem-runtime-migrate: ## Run the deployed Flyway task and verify its exit status
-	bash cdk/run.sh $@
+runtime-build: ## Build and publish one immutable version for all runtime images
+	@set -eu; \
+	sha=$$(git rev-parse --short HEAD); \
+	export VERSION="$$(date -u +%Y%m%d_%H%M)_$$sha"; \
+	bash scripts/runtime-build.sh
 
 .PHONY: release release-check
 release: ## Package an internal customer release candidate with VERSION=x.y.z[-prerelease]
 	bash distribution/build.sh "$(VERSION)"
 
-release-check: ## Exercise the extracted release in disposable Compose and synthesize OnPrem
+release-check: ## Exercise the extracted release in disposable Compose and synthesize both stacks
 	bash distribution/verify.sh "$(VERSION)"
-
-.PHONY: onprem-preflight
-onprem-preflight: ## Check paired first-install profiles offline (PREREQ_CONFIG and RUNTIME_CONFIG)
-	@test -f "$(PREREQ_CONFIG)" && test -f "$(RUNTIME_CONFIG)" || { echo "Provide PREREQ_CONFIG and RUNTIME_CONFIG JSON paths"; exit 2; }
-	docker run --rm -v "$(CURDIR)/cdk:/app" -v "$(abspath $(PREREQ_CONFIG)):/prereq.json:ro" -v "$(abspath $(RUNTIME_CONFIG)):/runtime.json:ro" -w /app node:22-alpine sh -ec 'npm ci --ignore-scripts --no-audit --no-fund && npm run build && node dist/preflight.js /prereq.json /runtime.json'
 
 .PHONY: local-demo
 local-demo: ## Create a local no-op policy and verify three attempts in the console API
@@ -151,7 +138,7 @@ local-bulk-demo: ## Verify asynchronous retries, throttling, controls and schedu
 
 .PHONY: aws-sender-token
 aws-sender-token: ## Copy the AWS pilot BillingService sender token to the macOS clipboard
-	AWS_PROFILE=megaphone-admin python3 scripts/pilot-sender-token.py
+	python3 scripts/pilot-sender-token.py
 
 .PHONY: openapi openapi-check api-docs
 openapi: ## Refresh published OpenAPI and Postman files from Smithy

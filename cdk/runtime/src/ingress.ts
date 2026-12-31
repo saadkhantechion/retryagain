@@ -8,7 +8,7 @@ import {
   aws_ecs as ecs,
 } from "aws-cdk-lib";
 import { cloudfront, originPrefixList } from "./cloudfront";
-import { Runtime } from "./config";
+import { Runtime } from "../../common/config";
 
 const paths: Record<string, string[]> = {
   Management: ["/management/*"],
@@ -29,6 +29,12 @@ export function ingress(
   const group = new ec2.CfnSecurityGroup(stack, "IngressGroup", {
     vpcId,
     groupDescription: "HTTPS entry point",
+    securityGroupEgress: [80, 8080, 8081].map((port) => ({
+      destinationSecurityGroupId: get("network/ServiceSecurityGroupId"),
+      ipProtocol: "tcp",
+      fromPort: port,
+      toPort: port,
+    })),
     securityGroupIngress: viaCloudFront
       ? [
           {
@@ -57,7 +63,7 @@ export function ingress(
           "network/" +
             (scheme === "internal" ? "TaskSubnetIds" : "PublicSubnetIds"),
         ),
-        c.environment === "prod" ? 3 : 2,
+        c.highAvailability ? 3 : 2,
       ),
     loadBalancerAttributes: [
       { key: "routing.http.preserve_host_header.enabled", value: "true" },
@@ -101,7 +107,7 @@ export function ingress(
     },
   );
   const hostname = viaCloudFront
-    ? cloudfront(stack, lb, listener, cfg.allowedCidrs)
+    ? cloudfront(stack, c.pod, lb, listener, cfg.allowedCidrs)
     : c.dns!.domainName;
   if (!viaCloudFront)
     new dns.CfnRecordSet(stack, "Endpoint", {
@@ -114,7 +120,7 @@ export function ingress(
       },
     });
   new CfnOutput(stack, "Hostname", { value: hostname });
-  if (c.component === "onprem" && c.console.enabled)
+  if (c.console.enabled)
     new CfnOutput(stack, "ConsoleUrl", { value: "https://" + hostname + "/" });
   const targets: Record<string, string> = {};
   function bind(name: string, port: number) {

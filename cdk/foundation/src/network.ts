@@ -1,5 +1,5 @@
 import { Fn, Stack, aws_ec2 as ec2 } from "aws-cdk-lib";
-import { Settings } from "./config";
+import { Settings } from "../../common/config";
 export function network(stack: Stack, c: Settings) {
   const spec = c.network;
   const zones = stack.availabilityZones;

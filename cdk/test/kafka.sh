@@ -1,8 +1,8 @@
 #!/bin/bash
 set -euo pipefail
 if [[ $# == 0 ]]; then
-  bash "$0" dev
-  exec bash "$0" prod
+  bash "$0" single
+  exec bash "$0" replicated
 fi
 stage=$1
 echo "Testing $stage Kafka"
@@ -10,7 +10,7 @@ nodes="1 2 3"
 rf=3
 isr=2
 voters=1@broker1:9095,2@broker2:9095,3@broker3:9095
-if [[ $stage == dev ]]; then
+if [[ $stage == single ]]; then
   nodes=1
   rf=1
   isr=1
@@ -44,6 +44,8 @@ prepare() (
   CONSUMER_ARN=executor
   SAN=DNS:broker1,DNS:broker2,DNS:broker3
   source "$scripts/identity.sh"
+  # Exercise a valid base64url ID that would be parsed as an option after -t.
+  if [[ $stage == single ]]; then echo CLUSTER=-kU3OEVBNTcwNTJENDM2Qg >>settings; fi
   source settings
   [[ $(jq -r '.password' ../scheduler) == "$PRODUCER" ]]
   [[ $(jq -r '.password' ../executor) == "$CONSUMER" ]]
@@ -95,7 +97,7 @@ grep -qi 'SaslAuthenticationException' "$temp/invalid.log" || { cat "$temp/inval
 produce executor denied > "$temp/executor.log" 2>&1 || true
 grep -qi 'AuthorizationException' "$temp/executor.log" || { cat "$temp/executor.log"; exit 1; }
 produce scheduler first
-if [[ $stage == dev ]]; then
+if [[ $stage == single ]]; then
   docker rm -f "$run-1"
   prepare 1
   start 1

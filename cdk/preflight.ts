@@ -3,14 +3,14 @@ import { loadConfig, Runtime, Settings } from "./common/config";
 export function firstInstall(p: Settings, r: Runtime) {
   const issues: string[] = [];
   if (
-    p.environment !== r.environment ||
+    p.pod !== r.pod ||
     p.aws.bootstrapQualifier !== r.aws.bootstrapQualifier ||
     p.aws.accountId !== r.aws.accountId ||
     p.aws.region !== r.aws.region ||
     p.aws.accountName !== r.aws.accountName
   )
     issues.push(
-      "Align the environment, account name, ID and region across both profiles.",
+      "Align the pod, account name, ID and region across both stacks.",
     );
   if (
     p.aws.accountId === "111122223333" ||
@@ -19,11 +19,7 @@ export function firstInstall(p: Settings, r: Runtime) {
     issues.push("Replace the sample AWS account.");
   if (r.ingressService && (p.kafka.mode !== "create" || !p.kafka.enableWorkers))
     issues.push(
-      "Enable Kafka workers in the prerequisite profile before configuring ingressService.",
-    );
-  if (r.startServices)
-    issues.push(
-      "Set startServices=false until migration and grants are verified.",
+      "Enable Kafka workers in the foundation settings before configuring ingressService.",
     );
   if (
     r.ingress.mode !== "cloudfront" &&
@@ -50,8 +46,8 @@ export function firstInstall(p: Settings, r: Runtime) {
 }
 
 if (require.main === module) {
-  const p = loadConfig("onprem", "prerequisite", process.argv[2]);
-  const r = loadConfig("onprem", "runtime", process.argv[3]);
+  const p = loadConfig("foundation");
+  const r = loadConfig("runtime");
   const issues = firstInstall(p, r);
   for (const issue of issues) console.error(issue);
   if (issues.length) process.exitCode = 1;
@@ -61,6 +57,6 @@ if (require.main === module) {
       p.aws.accountName,
       p.aws.accountId,
       p.aws.region,
-      p.environment,
+      p.pod,
     );
 }

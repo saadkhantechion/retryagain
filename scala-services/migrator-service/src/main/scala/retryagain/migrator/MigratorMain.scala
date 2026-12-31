@@ -13,7 +13,10 @@ object MigratorMain extends IOApp.Simple:
     dataSource.setUser(database.getString("user"))
     dataSource.setPassword(database.getString("password"))
 
-    val migrator = new FlywayMigrator:
-      override lazy val source = dataSource
-    migrator.migrate()
+    if database.getBoolean("setup") then DatabaseSetup.initialize(dataSource, database)
+    else
+      val migrator = new FlywayMigrator:
+        override lazy val source = dataSource
+      migrator.migrate()
+      if database.getBoolean("grants") then DatabaseSetup.grant(dataSource)
   }

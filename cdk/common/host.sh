@@ -24,16 +24,26 @@ fi
 disk=/dev/disk/by-id/nvme-Amazon_Elastic_Block_Store_${VOLUME/-/}
 [[ -b $disk && $(lsblk -dn -o SERIAL "$disk") == "${VOLUME/-/}" ]]
 if ! mountpoint -q /mnt/kafka; then
-  if [[ -z $(lsblk -dn -o FSTYPE "$disk") ]]; then
+  filesystem=$(lsblk -dn -o FSTYPE "$disk")
+  if [[ -z $filesystem ]]; then
     signatures=$(wipefs --noheadings --output TYPE "$disk")
     [[ -z $signatures && $(lsblk -nr "$disk" | wc -l) == 1 ]]
-    # Some new encrypted EBS devices return nonzero bytes. Require explicit
-    # one-use authorization for that exact volume after independent verification.
+    mounts=$(lsblk -dn -o MOUNTPOINTS "$disk")
+    [[ -z $mounts ]]
+    dd if="$disk" of=/dev/null bs=1M count=1 status=none
     permit=/run/retryagain-initialize-volume
-    if cmp -s -n 1048576 "$disk" /dev/zero; then
-      :
+    if [[ ! -e $permit ]]; then
+      # Only a fresh, snapshot-free volume created by this initial stack operation.
+      created=$(aws cloudformation describe-stacks --stack-name "$STACK_ID" --output json |
+        jq -er '.Stacks[0] | select(.StackStatus=="CREATE_IN_PROGRESS") | .CreationTime')
+      aws ec2 describe-volumes --volume-ids "$VOLUME" --output json |
+        jq -e --arg stack "$STACK_ID" --arg id "$DISK_ID" --arg start "$created" '
+          .Volumes[0] | (.SnapshotId == "" and .Encrypted and .CreateTime != null and .CreateTime >= $start
+          and (.Attachments | length == 1) and .Attachments[0].Device == "/dev/sdf"
+          and any(.Tags[]; .Key=="aws:cloudformation:stack-id" and .Value==$stack)
+          and any(.Tags[]; .Key=="aws:cloudformation:logical-id" and .Value==$id))'
+      mkdir "/var/lib/retryagain-initialized-$VOLUME"
     else
-      [[ $? == 1 ]] # Never authorize an I/O error.
       [[ -f $permit && ! -L $permit && $(stat -c %u:%a "$permit") == 0:600 ]]
       [[ $(cat "$permit") == "$VOLUME" ]]
       rm -- "$permit"
@@ -67,9 +77,11 @@ docker run --rm --name retryagain --network host --cap-drop ALL --security-opt n
   -e KAFKA_HEAP_OPTS="-Xms384m -Xmx640m" --entrypoint bash "$image" /run/broker/broker.sh &
 pid=$!
 if [[ $NODE == 1 ]]; then
+  rm -f setup-complete
   until docker exec retryagain bash /run/broker/broker.sh setup; do
     kill -0 "$pid"
     sleep 15
   done
+  touch setup-complete
 fi
 wait "$pid"

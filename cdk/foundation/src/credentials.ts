@@ -3,7 +3,7 @@ export function credentials(
   stack: Stack,
   id: string,
   username: string,
-  prod: boolean,
+  protectData: boolean,
 ) {
   const value = new sm.Secret(stack, id, {
     generateSecretString: {
@@ -13,6 +13,8 @@ export function credentials(
       excludePunctuation: true,
     },
   });
-  value.applyRemovalPolicy(prod ? RemovalPolicy.RETAIN : RemovalPolicy.DESTROY);
+  value.applyRemovalPolicy(
+    protectData ? RemovalPolicy.RETAIN : RemovalPolicy.DESTROY,
+  );
   return value.secretArn;
 }

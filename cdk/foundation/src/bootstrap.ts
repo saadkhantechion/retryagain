@@ -57,5 +57,17 @@ done
 systemctl daemon-reload
 systemctl enable --now docker
 systemctl enable --now retryagain.service retryagain-health.timer
+source /etc/retryagain-broker
+if [[ $NODE == 1 ]]; then
+  for i in {1..80}; do
+    if [[ -f /run/retryagain/setup-complete ]] &&
+       docker exec retryagain bash /run/broker/broker.sh check &&
+       aws secretsmanager describe-secret --region "$REGION" --secret-id "$PRODUCER_ARN" --output json | jq -e 'any(.VersionIdsToStages[][]; . == "AWSCURRENT")' &&
+       aws secretsmanager describe-secret --region "$REGION" --secret-id "$CONSUMER_ARN" --output json | jq -e 'any(.VersionIdsToStages[][]; . == "AWSCURRENT")'; then
+      aws cloudformation signal-resource --region "$REGION" --stack-name "$STACK_ID" --logical-resource-id "$READY_ID" --unique-id "$VOLUME" --status SUCCESS && break
+    fi
+    sleep 15
+  done
+fi
 `);
 }

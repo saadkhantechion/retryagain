@@ -1,6 +1,6 @@
 # Parameter Store contract v1
 
-The prerequisite publishes parameters under /retryagain/<environment>/onprem/. Redeploy consumers after changing settings.
+Foundation publishes parameters under `/qtxl-${POD_NAME}-fdt/`. Runtime publishes routing under `/qtxl-${POD_NAME}-rt/`. Redeploy consumers after changing settings.
 
 | Group | Keys where applicable |
 | --- | --- |
@@ -8,6 +8,7 @@ The prerequisite publishes parameters under /retryagain/<environment>/onprem/. R
 | postgres | PostgresHost, PostgresDatabase, PostgresPort |
 | runtime | ContractVersion (1), ApplicationSecretArn, MigrationSecretArn |
 | runtime | KafkaBootstrapServers, KafkaProducerSecretArn, KafkaConsumerSecretArn, KafkaTopic |
+| runtime | ConsoleRepositoryUri for the versioned Nginx container in the management task |
 | runtime | Each workload name followed by RepositoryUri, LogGroupName, ExecutionRoleArn or TaskRoleArn |
 | kafka | TopicSettings for created brokers |
 

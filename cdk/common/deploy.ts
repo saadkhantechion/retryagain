@@ -1,7 +1,8 @@
-import { release } from "./release";
+import { stackName } from "./names";
+import { verifyImages, verifyKafka, verifyRuntime } from "../runtime/src/release";
 import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
-import { Component, Layer, loadConfig } from "./config";
+import { Layer, loadConfig } from "./config";
 import { resolve } from "node:path";
 export function verify(
   target: string,
@@ -28,13 +29,12 @@ export function verify(
 }
 if (require.main === module) main();
 function main() {
-  const [component, layer, path, assembly, action = "deploy"] =
-    process.argv.slice(2);
-  const c = loadConfig(component as Component, layer as Layer, path);
+  const [layer, assembly, action = "deploy"] = process.argv.slice(2);
+  const c = loadConfig(layer as Layer);
   const { accountId, accountName, region } = c.aws;
   if (accountId === "111122223333")
     throw Error("Replace the example account ID before deploying");
-  const target = ["RetryAgain", component, layer, c.environment].join("-");
+  const target = stackName(c.pod, layer as Layer);
   const env = {
     ...process.env,
     AWS_REGION: region,
@@ -62,10 +62,10 @@ function main() {
     JSON.parse(readFileSync(resolve(assembly, "manifest.json"), "utf8"))
       .artifacts,
   );
-  if (action !== "deploy") {
-    if (!("services" in c)) throw Error("Runtime configuration required");
-    release(c, target, action);
-    return;
+  if (action !== "deploy") throw Error("Unexpected action");
+  if ("services" in c) {
+    verifyKafka(c);
+    verifyImages(c);
   }
   console.log("Deploying", target, "to", accountName, accountId, region);
   execFileSync(
@@ -77,8 +77,9 @@ function main() {
       assembly,
       target,
       "--require-approval",
-      "broadening",
+      process.env.CDK_REQUIRE_APPROVAL ?? "broadening",
     ],
     { env, stdio: "inherit" },
   );
+  if ("services" in c) verifyRuntime(c, target);
 }

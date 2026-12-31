@@ -1,6 +1,6 @@
 # RetryAgain · customer installation
 
-This candidate is for internal evaluation. Read [redistribution review](REDISTRIBUTION.md) before sharing it. The package contains eight sbt-native-packager Docker build contexts, compiled console, PostgreSQL setup, Compose operations and the OnPrem CDK apps. Scala and sbt are only needed at build time. External images and npm packages require network access. Review and pin approved image digests before production use.
+This candidate is for internal evaluation. Read [redistribution review](REDISTRIBUTION.md) before sharing it. The package contains eight sbt-native-packager Docker build contexts, compiled console, PostgreSQL setup, Compose operations and the foundation and runtime CDK apps. Scala and sbt are only needed at build time. External images and npm packages require network access. Review and pin approved image digests before production use.
 
 ## Verify and install
 
@@ -33,6 +33,6 @@ The Compose installer starts the bulk retry worker alongside the scheduler. Conf
 
 ## AWS deployment
 
-Use Node 22, the AWS CLI, Docker Buildx and a bootstrapped AWS account. Use the OnPrem commands in the [infrastructure guide](cdk/README.md) and [runtime runbook](cdk/runtime.md). This bundle ships the two OnPrem apps only. The root Makefile exposes onprem-prerequisite-synth/deploy and onprem-runtime-synth/publish/deploy/migrate. Start with `make onprem-runtime-synth ENV=dev` for offline AWS synthesis. Docker needs npm registry access.
+Use Node 22, npm, AWS CLI, Docker Buildx and a bootstrapped AWS account. Follow the [infrastructure guide](cdk/README.md) and [runtime runbook](cdk/runtime.md). Start with `make foundation-synth runtime-synth POD_NAME=alpha VERSION="$(cat RUNTIME_VERSION)"`.
 
-Use separate CONFIG paths for prerequisites and runtime. Preserve the packaged VERSION in imageTag. The bundled publish action copies the staged build contexts and adds POSTGRES_CA in a temporary build directory. Retain the previous immutable ECR tags, previous CDK configuration and console revision. For upgrades stop writers, take and verify an RDS snapshot, preserve broker data and secrets, deploy the new migration task with services paused, run the standalone migrator, then start the new application revision. For database rollback restore the snapshot into a separate instance and validate its endpoint and login references before redirecting services. Check the change set for unexpected database replacement.
+Configure both stacks in `cdk/config.json`. Use `make runtime-build POD_NAME=alpha` to publish the staged images with the bundled RUNTIME_VERSION. Then use `make cdk-runtime-create POD_NAME=alpha VERSION="$(cat RUNTIME_VERSION)"`. The deployment runs Flyway before starting services. Preserve the prior images, console and configuration. Verify backups and schema compatibility before upgrades or rollback.

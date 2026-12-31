@@ -80,33 +80,31 @@ const newKafka = z.strictObject({
   partitions: count,
   retentionHours: count,
 });
-const base = z
-  .strictObject({
-    application: z.literal("retryagain"),
-    environment: z.enum(["dev", "prod"]),
-    deploymentType: z.literal("onprem"),
-    component: z.literal("onprem"),
-    aws: z.strictObject({
-      bootstrapQualifier: z
-        .string()
-        .regex(/^[a-z0-9]{9}$/)
-        .optional(),
-      accountName: z.string().trim().min(1).max(100),
-      accountId: z.string().regex(/^\d{12}$/),
-      region: z.string().regex(/^[a-z]{2}(-[a-z]+)+-\d$/),
-    }),
-    tags: z
-      .record(
-        z.string().regex(/^(?!aws:)[A-Za-z0-9_.-]{1,128}$/i),
-        z.string().max(256),
-      )
-      .default({}),
-  })
-  .refine(
-    (c) => (c.component === "onprem") === (c.deploymentType === "onprem"),
-    "Deployment and component disagree",
-  );
-const prereq = base
+const base = z.strictObject({
+  application: z.literal("retryagain"),
+  pod: z
+    .string()
+    .regex(/^[a-z][a-z0-9-]{0,13}[a-z0-9]$|^[a-z]$/)
+    .refine((v) => !v.includes("--")),
+  protectData: z.boolean(),
+  highAvailability: z.boolean(),
+  aws: z.strictObject({
+    bootstrapQualifier: z
+      .string()
+      .regex(/^[a-z0-9]{9}$/)
+      .optional(),
+    accountName: z.string().trim().min(1).max(100),
+    accountId: z.string().regex(/^\d{12}$/),
+    region: z.string().regex(/^[a-z]{2}(-[a-z]+)+-\d$/),
+  }),
+  tags: z
+    .record(
+      z.string().regex(/^(?!aws:)[A-Za-z0-9_.-]{1,128}$/i),
+      z.string().max(256),
+    )
+    .default({}),
+});
+const foundationSchema = base
   .safeExtend({
     network: z.discriminatedUnion("mode", [network, newNetwork]),
     postgres: z.discriminatedUnion("mode", [database, newDatabase]),
@@ -114,15 +112,15 @@ const prereq = base
   })
   .superRefine((c, ctx) => {
     const fail = (message: string) => ctx.addIssue({ code: "custom", message });
-    const prod = c.environment === "prod";
+    const ha = c.highAvailability;
     const n = c.network,
       d = c.postgres,
       k = c.kafka;
     const zones = n.mode === "existing" ? n.zones.length : n.availabilityZones;
-    if (prod && zones < 3) fail("Production needs three zones");
+    if (ha && zones < 3) fail("High availability needs three zones");
     if (
       n.mode === "create" &&
-      (n.natGateways > zones || (prod && n.natGateways !== zones))
+      (n.natGateways > zones || (ha && n.natGateways !== zones))
     )
       fail("Invalid NAT coverage");
     if (
@@ -138,11 +136,11 @@ const prereq = base
       if (d.maxAllocatedStorageGb < Math.ceil(d.allocatedStorageGb * 1.1))
         fail("Allow at least 10% storage growth");
       if (
-        prod &&
+        ha &&
         (!d.multiAz || !d.deletionProtection || d.backupRetentionDays < 7)
       )
         fail(
-          "Production needs Multi-AZ, deletion protection and at least seven backup days",
+          "High availability needs Multi-AZ, deletion protection and at least seven backup days",
         );
     }
     if (
@@ -150,15 +148,15 @@ const prereq = base
       (k.replicationFactor > k.brokerCount ||
         k.brokerCount > zones ||
         ![1, 3, 5].includes(k.brokerCount) ||
-        (prod && k.replicationFactor < 3))
+        (ha && k.replicationFactor < 3))
     )
       fail("Use one broker per zone and a feasible replication factor");
     if (
       k?.mode === "existing" &&
-      prod &&
+      ha &&
       new Set(k.brokers.map((b) => b.host.toLowerCase())).size < 3
     )
-      fail("Supply three production broker hosts");
+      fail("Supply three distinct broker hosts");
     const refs = [
       ...(d.mode === "existing"
         ? [d.migrationSecretArn, d.applicationSecretArn]
@@ -190,7 +188,6 @@ const task = z
   .strictObject({
     cpu: count,
     memoryMb: count,
-    imageTag: z.string().regex(/^[\w][\w.-]{0,127}$/),
   })
   .refine(({ cpu, memoryMb: m }) => {
     const bounds = sizes[cpu];
@@ -218,7 +215,12 @@ const https = z
   .refine((v) => !new URL(v).username && !new URL(v).password);
 const runtime = base
   .safeExtend({
-    startServices: z.boolean().default(false),
+    version: z.string().regex(/^\d{8}_\d{4}_[a-f0-9]{7,40}$/),
+    managedDatabase: z.boolean(),
+    archive: z.strictObject({
+      memoryMb: count.min(128).max(10240),
+      timeoutSeconds: count.max(900),
+    }),
     compute: z.strictObject({ provider: z.literal("fargate") }),
     ingressService: z
       .string()
@@ -295,7 +297,7 @@ const runtime = base
         managedPool: z.strictObject({
           prefix: z
             .string()
-            .regex(/^[a-z0-9][a-z0-9-]{0,61}[a-z0-9]$/)
+            .regex(/^[a-z0-9][a-z0-9-]{0,24}[a-z0-9]$/)
             .refine((v) => !/(amazon|aws|cognito)/.test(v)),
           service: z.string().regex(/^[A-Za-z][A-Za-z0-9_-]{0,127}$/),
         }),
@@ -327,21 +329,18 @@ const runtime = base
   .superRefine((c, ctx) => {
     if (
       "managedPool" in c.auth &&
-      (c.component !== "onprem" ||
-        !c.console.enabled ||
-        !c.services.receiver?.enabled)
+      (!c.console.enabled || !c.services.receiver?.enabled)
     )
       ctx.addIssue({
         code: "custom",
-        message: "Dedicated pool requires OnPrem console and receiver",
+        message: "Dedicated pool requires console and receiver",
       });
     const login = "managedPool" in c.auth ? undefined : c.auth.cognito;
     if (
       login &&
       (Boolean(login.clientId) === Boolean(login.createClient) ||
         (login.createClient &&
-          (c.component !== "onprem" ||
-            !c.console.enabled ||
+          (!c.console.enabled ||
             !login.issuer.startsWith(
               "https://cognito-idp." +
                 c.aws.region +
@@ -353,13 +352,14 @@ const runtime = base
       ctx.addIssue({
         code: "custom",
         message:
-          "Supply clientId or select createClient for an OnPrem console with a regional user pool",
+          "Supply clientId or select createClient for a console with a regional user pool",
       });
     if (c.ingress.mode === "cloudfront") {
-      if (c.component !== "onprem" || c.aws.region !== "us-east-1" || c.dns)
+      if (c.aws.region !== "us-east-1" || c.dns)
         ctx.addIssue({
           code: "custom",
-          message: "CloudFront requires OnPrem in us-east-1 without custom DNS",
+          message:
+            "CloudFront requires deployment in us-east-1 without custom DNS",
         });
     } else if (
       !c.dns ||
@@ -376,7 +376,7 @@ const runtime = base
         code: "custom",
         message: "Console requires its administration service",
       });
-    const valid = ["receiver", "management", "archive", "scheduler", "executor"];
+    const valid = ["receiver", "management", "scheduler", "executor"];
     if (c.ingressService) valid.push("kafkaReceiver", "bulkRetryWorker");
     if (
       Object.keys(c.services).length !== valid.length ||
@@ -389,24 +389,46 @@ const runtime = base
         message: "Migration or DNS ownership mismatch",
       });
   });
-export type Settings = z.infer<typeof prereq>;
+export type Settings = z.infer<typeof foundationSchema>;
 export type Runtime = z.infer<typeof runtime>;
-export type Component = Settings["component"];
-export type Layer = "prerequisite" | "runtime";
-export function parse<T extends Layer>(
-  component: Component,
-  layer: T,
-  input: unknown,
-): T extends "runtime" ? Runtime : Settings {
-  const parsed = (layer === "runtime" ? runtime : prereq).parse(input);
-  if (parsed.component !== component)
-    throw Error("Wrong configuration for " + component);
-  return parsed as T extends "runtime" ? Runtime : Settings;
+export type Layer = "foundation" | "runtime";
+export function parse<T extends Layer>(layer: T, input: unknown) {
+  return (layer === "runtime" ? runtime : foundationSchema).parse(
+    input,
+  ) as T extends "runtime" ? Runtime : Settings;
 }
-export function loadConfig<T extends Layer>(
-  component: Component,
-  layer: T,
-  path: string,
+export function platform(
+  input: unknown,
+  pod: string | undefined,
+  accountId: string | undefined,
+  version = "20000101_0000_0000000",
 ) {
-  return parse(component, layer, JSON.parse(readFileSync(path, "utf8")));
+  const section = z.record(z.string(), z.unknown());
+  const file = z
+    .strictObject({ shared: section, foundation: section, runtime: section })
+    .parse(input);
+  const shared = base.parse({
+    ...file.shared,
+    pod,
+    aws: {
+      ...section.parse(file.shared.aws),
+      accountId: accountId || "111122223333",
+    },
+  });
+  const foundation = parse("foundation", { ...file.foundation, ...shared });
+  const services = parse("runtime", {
+    ...file.runtime,
+    ...shared,
+    version,
+    managedDatabase: foundation.postgres.mode === "create",
+  });
+  return { foundation, runtime: services };
+}
+export function loadConfig<T extends Layer>(layer: T) {
+  return platform(
+    JSON.parse(readFileSync("config.json", "utf8")),
+    process.env.POD_NAME,
+    process.env.AWS_ACCOUNT_ID,
+    layer === "runtime" ? process.env.VERSION || "" : undefined,
+  )[layer];
 }

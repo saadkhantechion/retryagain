@@ -12,7 +12,7 @@
   "include": [
     "common/**/*.ts",
     "*.ts",
-    "prerequisite/**/*.ts",
+    "foundation/**/*.ts",
     "runtime/**/*.ts",
     "test/**/*.ts"
   ]

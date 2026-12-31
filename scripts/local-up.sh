@@ -17,7 +17,16 @@ if [[ $LOCAL_AUTH_MODE == demo ]]; then
   RETRYAGAIN_LOCAL_ISSUER_ADMIN=$(read_demo admin)
   export RETRYAGAIN_AUTH_JWKS=http://local-issuer:8082/jwks RETRYAGAIN_AUTH_PUBLIC_KEY RETRYAGAIN_LOCAL_ISSUER_ADMIN
 fi
-stack up -d --wait --wait-timeout 120
+if ! stack up -d --wait --wait-timeout 120; then
+  if [[ -n "$(stack ps -a --status exited -q migrator)" ]]; then
+    logs=$(stack logs --no-color --tail 40 migrator 2>&1 || true)
+    if [[ $logs == *"Migration checksum mismatch for migration version 001"* ]]; then
+      printf '%s\n' 'The saved PostgreSQL volume uses a different V001. See docs/LOCAL_START.md for how to start with fresh volumes while keeping existing data.' >&2
+    fi
+    printf '%s\n' "$logs" >&2
+  fi
+  exit 1
+fi
 printf 'Console http://%s\n' "$(stack port retry-console 8080)"
 printf 'Receiver http://%s/transactions\n' "$(stack port retry-receiver 8080)"
 if [[ $LOCAL_AUTH_MODE == demo ]]; then

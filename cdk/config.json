@@ -1,0 +1,110 @@
+{
+  "shared": {
+    "application": "retryagain",
+    "protectData": false,
+    "highAvailability": false,
+    "aws": {
+      "accountName": "platform",
+      "region": "us-east-1"
+    },
+    "tags": {
+      "Project": "RetryAgain",
+      "ManagedBy": "CDK"
+    }
+  },
+  "foundation": {
+    "network": {
+      "mode": "create",
+      "cidr": "10.42.0.0/16",
+      "availabilityZones": 2,
+      "natGateways": 1
+    },
+    "postgres": {
+      "mode": "create",
+      "engineVersion": "16",
+      "instanceType": "db.t4g.micro",
+      "allocatedStorageGb": 20,
+      "maxAllocatedStorageGb": 100,
+      "multiAz": false,
+      "backupRetentionDays": 1,
+      "deletionProtection": false
+    },
+    "kafka": {
+      "mode": "create",
+      "provider": "ec2",
+      "instanceType": "t3.small",
+      "brokerCount": 1,
+      "storageGb": 30,
+      "storageType": "gp3",
+      "replicationFactor": 1,
+      "partitions": 3,
+      "retentionHours": 168
+    }
+  },
+  "runtime": {
+    "compute": {
+      "provider": "fargate"
+    },
+    "services": {
+      "management": {
+        "enabled": true,
+        "cpu": 512,
+        "memoryMb": 1024,
+        "desiredCount": 1,
+        "minCount": 1,
+        "maxCount": 3
+      },
+      "receiver": {
+        "enabled": true,
+        "cpu": 512,
+        "memoryMb": 1024,
+        "desiredCount": 1,
+        "minCount": 1,
+        "maxCount": 3
+      },
+      "scheduler": {
+        "enabled": true,
+        "cpu": 512,
+        "memoryMb": 1024,
+        "desiredCount": 1,
+        "minCount": 1,
+        "maxCount": 3
+      },
+      "executor": {
+        "enabled": true,
+        "cpu": 512,
+        "memoryMb": 1024,
+        "desiredCount": 1,
+        "minCount": 1,
+        "maxCount": 3
+      }
+    },
+    "console": {
+      "enabled": true
+    },
+    "logging": {
+      "retentionDays": 7
+    },
+    "auth": {
+      "managedPool": {
+        "prefix": "login",
+        "service": "BillingService"
+      }
+    },
+    "migration": {
+      "cpu": 512,
+      "memoryMb": 1024
+    },
+    "ingress": {
+      "mode": "cloudfront",
+      "allowedCidrs": [
+        "192.0.2.10/32"
+      ],
+      "enableWaf": true
+    },
+    "archive": {
+      "memoryMb": 1024,
+      "timeoutSeconds": 300
+    }
+  }
+}
