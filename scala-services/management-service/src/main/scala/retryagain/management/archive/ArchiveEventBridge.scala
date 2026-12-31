@@ -10,3 +10,4 @@ trait ArchiveEventBridge:
   def pause(paused: Boolean): IO[Option[ArchiveSchedule]]
   def delete: IO[Unit]
   def invoke(id: UUID): IO[Unit]
+  def configurePurge(days: Int, enabled: Boolean): IO[Unit]

@@ -11,6 +11,8 @@ type Schedule = {
 type Run = {
   id: string;
   trigger: string;
+  operation: "ARCHIVE" | "PURGE";
+  retentionDays?: number;
   status: "QUEUED" | "RUNNING" | "COMPLETED" | "FAILED";
   requestedAt: string;
   cutoff: string;
@@ -21,6 +23,17 @@ type Run = {
   failure?: string;
 };
 type Status = { runs: Run[]; schedule?: Schedule };
+type PurgePolicy = {
+  enabled: boolean;
+  retentionDays: number;
+  scheduler: string;
+  nextRun?: string;
+};
+type PurgePreview = Preview & {
+  attempts: number;
+  publications: number;
+  token: string;
+};
 type Preview = { eligible: number; cutoff: string };
 const local = (value: string) => new Date(value).toLocaleString();
 const valid = (v: number, max: number) =>
@@ -38,6 +51,10 @@ export function Archives({
   const [days, setDays] = useState(30),
     [scheduleDays, setScheduleDays] = useState(30),
     [hours, setHours] = useState(24);
+  const [policy, setPolicy] = useState<PurgePolicy>();
+  const [retention, setRetention] = useState(180);
+  const [purge, setPurge] = useState<PurgePreview>();
+  const [confirmation, setConfirmation] = useState("");
   const [preview, setPreview] = useState<Preview>();
   const [busy, setBusy] = useState(false),
     [error, setError] = useState(""),
@@ -47,9 +64,14 @@ export function Archives({
   const refresh = useCallback(async () => {
     const n = ++sequence.current;
     try {
-      const value = await request<Status>("/archives");
+      const [value, saved] = await Promise.all([
+        request<Status>("/archives"),
+        request<PurgePolicy>("/archives/purge"),
+      ]);
       if (n !== sequence.current) return;
       setStatus(value);
+      setPolicy(saved);
+      if (!initialized.current) setRetention(saved.retentionDays);
       if (!initialized.current && value.schedule) {
         setScheduleDays(value.schedule.ageDays);
         setHours(value.schedule.everyHours);
@@ -83,15 +105,38 @@ export function Archives({
       setBusy(false);
     }
   }
+  function clearPreview() {
+    setPurge(undefined);
+    setConfirmation("");
+  }
+  function savePolicy(enabled: boolean) {
+    if (
+      enabled &&
+      !window.confirm(
+        `Automatically delete delivery history weekly after ${retention} days in archive?`,
+      )
+    )
+      return;
+    void act(async () => {
+      await request("/archives/purge", "PUT", {
+        retentionDays: retention,
+        enabled,
+      });
+      clearPreview();
+      return enabled
+        ? "Weekly purge enabled."
+        : "Retention saved. Automatic purge is off.";
+    });
+  }
   const schedule = status?.schedule;
   return (
     <div className="client-admin archives">
       <div className="bar">
         <div>
-          <h1>Archives</h1>
+          <h1>Archiving &amp; purging</h1>
           <p>
             Move completed delivery history out of the live retry tables. You
-            can still read it in transaction details.
+            can read archived attempts until they are purged.
           </p>
         </div>
         <button
@@ -233,7 +278,9 @@ export function Archives({
                     act(async () => {
                       const action = schedule.paused ? "resume" : "pause";
                       await request("/archives/schedule/" + action, "POST");
-                      return schedule.paused ? "Schedule resumed." : "Schedule paused.";
+                      return schedule.paused
+                        ? "Schedule resumed."
+                        : "Schedule paused.";
                     })
                   }
                 >
@@ -255,6 +302,109 @@ export function Archives({
             </div>
           </section>
         </div>
+        {policy && (
+          <section className="panel">
+            <h2>Permanent purge</h2>
+            <p>
+              <strong>
+                {policy.enabled
+                  ? "Weekly purge enabled"
+                  : "Automatic purge off"}
+              </strong>{" "}
+              · {policy.scheduler} · {policy.retentionDays} days in archive
+              {policy.nextRun && " · Next run " + local(policy.nextRun)}
+            </p>
+            <p>
+              Deletes archived attempts and publications across all services.
+              Transaction identities, final status and audit history remain.
+              Historical reports reflect retained attempts only.
+            </p>
+            <div className="client-fields">
+              <label>
+                Days to keep after archiving
+                <input
+                  type="number"
+                  min="1"
+                  max="36500"
+                  value={retention || ""}
+                  onChange={(e) => {
+                    setRetention(Number(e.target.value));
+                    clearPreview();
+                  }}
+                />
+              </label>
+              <button
+                disabled={
+                  active ||
+                  !valid(retention, 36500) ||
+                  retention === policy.retentionDays
+                }
+                onClick={() => savePolicy(policy.enabled)}
+              >
+                Save retention
+              </button>
+              <button
+                disabled={retention !== policy.retentionDays}
+                onClick={() => savePolicy(!policy.enabled)}
+              >
+                {policy.enabled ? "Pause weekly purge" : "Enable weekly purge"}
+              </button>
+              <button
+                disabled={active || retention !== policy.retentionDays}
+                onClick={() =>
+                  act(async () => {
+                    clearPreview();
+                    setPurge(
+                      await request<PurgePreview>("/archives/purge/preview"),
+                    );
+                    return "";
+                  })
+                }
+              >
+                Preview purge
+              </button>
+            </div>
+            {purge && (
+              <>
+                <p role="status">
+                  {purge.eligible} transactions archived through{" "}
+                  {local(purge.cutoff)} · {purge.attempts} attempts ·{" "}
+                  {purge.publications} publications
+                </p>
+                {purge.eligible > 0 && (
+                  <div className="client-fields">
+                    <label>
+                      Type PURGE to permanently delete this history within 10
+                      minutes
+                      <input
+                        autoComplete="off"
+                        value={confirmation}
+                        onChange={(e) => setConfirmation(e.target.value)}
+                      />
+                    </label>
+                    <button
+                      className="danger"
+                      disabled={active || confirmation !== "PURGE"}
+                      onClick={() =>
+                        act(async () => {
+                          await request("/archives/purge/runs", "POST", {
+                            token: purge.token,
+                            confirmation,
+                          });
+                          clearPreview();
+                          return "Purge queued.";
+                        })
+                      }
+                    >
+                      Purge now
+                    </button>
+                    <button onClick={clearPreview}>Cancel</button>
+                  </div>
+                )}
+              </>
+            )}
+          </section>
+        )}
       </fieldset>
       <section className="panel">
         <h2>Recent runs</h2>
@@ -268,8 +418,9 @@ export function Archives({
               <tr>
                 {[
                   "Requested",
+                  "Operation",
                   "Trigger",
-                  "Resolved through",
+                  "Cutoff",
                   "Transactions",
                   "Attempts",
                   "Publications",
@@ -283,6 +434,11 @@ export function Archives({
               {status.runs.map((r) => (
                 <tr key={r.id}>
                   <td>{local(r.requestedAt)}</td>
+                  <td>
+                    {r.operation === "PURGE"
+                      ? `Purge · ${r.retentionDays}d`
+                      : "Archive"}
+                  </td>
                   <td>{r.trigger === "MANUAL" ? "Manual" : "Scheduled"}</td>
                   <td>{local(r.cutoff)}</td>
                   <td>{r.archived}</td>

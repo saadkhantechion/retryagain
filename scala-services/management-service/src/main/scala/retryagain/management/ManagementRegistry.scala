@@ -21,6 +21,8 @@ trait ManagementRegistry:
   lazy val alertService: AlertService
   lazy val directoryService: DirectoryService
   lazy val directoryRepository: DirectoryRepository
+  lazy val purgeRepository: retryagain.common.purge.PurgeRepository
+  lazy val purgeService: retryagain.common.purge.PurgeService
   lazy val archiveRepository: ArchiveRepository
   lazy val archiveService: ArchiveService
   lazy val callbackRepository: CallbackRepository

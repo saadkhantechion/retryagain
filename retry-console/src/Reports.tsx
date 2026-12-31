@@ -21,10 +21,11 @@ const day = (offset: number) =>
   new Date(Date.now() + offset * 86400000).toISOString().slice(0, 10);
 function download(report: Report) {
   const lines = [
-    ["UTC date", ...Object.values(columns)],
+    ["UTC date", ...Object.values(columns), "History scope"],
     ...report.days.map(({ date, metrics }) => [
       date,
       ...keys.map((k) => metrics[k]),
+      "Retained attempts only. Purged history excluded.",
     ]),
   ];
   const link = document.createElement("a");
@@ -98,7 +99,7 @@ export function Reports({
           <h1>Recovery reports</h1>
           <p>
             Current outcomes by registration day and retry activity by attempt
-            start day.
+            start day. Attempt totals can decrease when archived history is purged.
           </p>
         </div>
         <button onClick={() => reload(refresh + 1)}>

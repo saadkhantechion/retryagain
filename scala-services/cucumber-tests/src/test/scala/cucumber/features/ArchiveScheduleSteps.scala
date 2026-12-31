@@ -92,6 +92,52 @@ class ArchiveScheduleSteps extends ScalaDsl with EN:
     if state == "ENABLED" then awaitArchive()
   }
 
+  Given("the invoice was archived {int} days ago") { (days: Int) =>
+    PostgresUtils.executeInsert(s"""
+      UPDATE archive_runs SET status='COMPLETED',finished_at=now();
+      UPDATE archive_entries SET archived_at=now()-$days*interval '24 hours';
+    """)
+  }
+
+  Given("the operator confirmed the current purge preview") {
+    val repository = new retryagain.common.purge.PurgeRepositoryDefault:
+      override lazy val database = PostgresUtils.database
+      override lazy val eventBridge = true
+    val preview = repository.preview("test-user").unsafeRunSync()
+    assert(preview.eligible == 1)
+    current.management.request.payload = s"""{"token":"${preview.token}","confirmation":"PURGE"}"""
+  }
+
+  Then("only archived delivery history is purged") {
+    def check: IO[Unit] = PostgresUtils.database.readOnly { implicit session =>
+      sql"""select count(*) from archive_entries e join archive_runs j on j.id=e.purge_run_id
+        join retry_management r using(retry_management_id)
+        join transactions t on (t.service,t.grp,t.id)=(r.service,r.grp,r.id)
+        where t.status='SUCCESS' and r.state='RESOLVED' and e.purged_at is not null
+          and j.operation='PURGE' and j.status='COMPLETED' and j.archived=1 and j.attempts=1 and j.publications=1
+          and not exists(select 1 from archived_outbox) and not exists(select 1 from archived_attempts)"""
+        .map(_.int(1)).single.apply().contains(1)
+    }.flatMap(ok => if ok then IO.unit else IO.sleep(1.second) *> IO.defer(check))
+    check.timeout(35.seconds).unsafeRunSync()
+  }
+
+  When("EventBridge dispatches the due purge") {
+    val input = Json.writeBlob(ArchiveInvocation("purge.scheduler", Some("<aws.scheduler.scheduled-time>"), Some(180))).toUTF8String
+    val target = s"""{"Arn":"${function.get}","RoleArn":"$role","Input":${Json.writeDocumentAsBlob(smithy4s.Document.DString(input)).toUTF8String}}"""
+    aws("scheduler", "create-schedule", "--name", name, "--schedule-expression", "rate(7 days)",
+      "--flexible-time-window", "Mode=OFF", "--target", target)
+    created = true
+  }
+
+  Then("the weekly purge targets the same Lambda") {
+    val schedule = name + "-purge"
+    def value(key: String) = aws("scheduler", "get-schedule", "--name", schedule, "--query", key, "--output", "text")
+    assert(value("State") == "ENABLED" && value("ScheduleExpression") == "rate(7 days)")
+    assert(value("Target.Arn") == function.get && value("Target.Input").contains("purge.scheduler"))
+    aws("scheduler", "delete-schedule", "--name", schedule)
+    ()
+  }
+
   private var missing = false
   Given("the archive Lambda target is missing") { missing = true }
 
@@ -109,7 +155,7 @@ class ArchiveScheduleSteps extends ScalaDsl with EN:
         .withValue("role", fromAnyRef(role))
     val exchange = current.management
     registry.routes.use(routes => exchange.invoke(routes.orNotFound)).unsafeRunSync()
-    if exchange.response.status == 200 && exchange.request.method == "PUT" then created = true
+    if exchange.response.status == 200 && exchange.request.url == "/management/archives/schedule" && exchange.request.method == "PUT" then created = true
     if exchange.response.status == 204 then created = false
   }
 

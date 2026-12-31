@@ -38,6 +38,8 @@ dockerCommands ++= {
       Cmd("FROM", "public.ecr.aws/lambda/java:21"),
       Cmd("COPY", "--from=mainstage /opt/docker/lib/ /var/task/lib/"),
       Cmd("COPY", "--from=mainstage /opt/docker/conf/postgres-ca.pem /opt/docker/conf/postgres-ca.pem"),
+      // Lambda assigns its own unprivileged UID outside the native-packager group.
+      Cmd("RUN", "chmod 755 /var/task/lib /opt/docker /opt/docker/conf && chmod 644 /var/task/lib/*.jar /opt/docker/conf/postgres-ca.pem"),
       ExecCmd("CMD", "retryagain.archive.ArchiveLambda::handle")
     )
   else Seq.empty

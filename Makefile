@@ -155,3 +155,17 @@ api-docs: ## Serve interactive Swagger UI on localhost with the local stack runn
 	docker run --rm --network retryagain-local_default -p 127.0.0.1:8090:8080 \
 	  -v "$(CURDIR)/docs/api:/reference:ro" --entrypoint nginx \
 	  swaggerapi/swagger-ui:v5.21.0 -c /reference/nginx.conf -g 'daemon off;'
+
+.PHONY: e2e-install e2e-local e2e-aws e2e-report
+e2e-install: ## Install native Playwright and Chromium
+	cd e2e-tests && npm ci && npx playwright install chromium
+e2e-local: ## Exercise the running local demo with its temporary operator
+	@set -e; cd scala-services; \
+	export E2E_URL="http://127.0.0.1:$${CONSOLE_PORT:-4173}"; \
+	E2E_TOKEN=$$(docker compose -f ../local-compose.yaml exec -T local-issuer cat /run/local/operator); \
+	export E2E_TOKEN; cd ../e2e-tests && npm test
+e2e-aws: ## Exercise a validation console with Cognito and MFA
+	@case "$$E2E_URL" in https://*) ;; *) echo "Set E2E_URL to a validation HTTPS origin"; exit 2;; esac
+	cd e2e-tests && npm test
+e2e-report: ## View the latest local Playwright report
+	cd e2e-tests && npx playwright show-report

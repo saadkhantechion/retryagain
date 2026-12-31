@@ -1,6 +1,6 @@
 # Archive worker
 
-The archive worker moves **retry attempts and Kafka publication history** for successfully resolved transactions into archive tables in the same PostgreSQL database. It deletes rows from only two live tables, `retry_attempts` and `retry_outbox`. The transaction and its final retry state stay in place.
+The archive worker moves **retry attempts and Kafka publication history** for successfully resolved transactions into archive tables in the same PostgreSQL database. During archiving it deletes rows from only two live tables, `retry_attempts` and `retry_outbox`. The transaction and its final retry state stay in place.
 
 ## What moves and what stays
 
@@ -15,7 +15,7 @@ The worker copies every column of each selected row. It deletes the live attempt
 - `retry_management` keeps the `RESOLVED` row and its snapshots. The [scheduler](../scheduler-service/README.md) handles [payload redaction](../../docs/ACCESS_AND_RETENTION.md#resolved-payload-retention) separately.
 - `recovery_audit` remains unchanged. Recovery queries can still read archived attempts.
 
-There is no automatic purge of archived history. Include the archive tables in database backups.
+Weekly purge is disabled by default. See the [schedule cutover and rollback guide](../../docs/ACCESS_AND_RETENTION.md#schedule-ownership-and-cutover). Include the archive tables in database backups.
 
 ## Which records qualify?
 
@@ -71,3 +71,12 @@ In `archive_runs`, `archived` counts transactions, `attempts` counts moved attem
 [ArchiveMain](src/main/scala/retryagain/archive/ArchiveMain.scala) loads [application.conf](src/main/resources/application.conf). [ArchiveBatchRepositoryDefault](src/main/scala/retryagain/archive/ArchiveBatchRepositoryDefault.scala) applies the [settled transaction criteria](../common/src/main/scala/retryagain/common/transaction/ResolvedTransactions.scala) and moves the history. See [archive jobs](../../docs/ACCESS_AND_RETENTION.md#archive-jobs) for setup and recovery instructions.
 
 From `scala-services/`, run `sbt archiveService/compile` to compile this module.
+
+
+## Global Level 1 purge
+
+The management API provides [policy, preview and confirmation](../../docs/ACCESS_AND_RETENTION.md#level-1-purge). The standalone worker checks the PostgreSQL schedule. In AWS, a separate weekly EventBridge schedule invokes the same Lambda with source `purge.scheduler`. The handler checks the enabled flag and retention period before accepting scheduled work. Manual dispatch uses the existing run UUID. Its operation, cutoff, actor and retention are stored before dispatch.
+
+Both operations share the single active run constraint. Purge batches lock eligible archive entries with their scoped transaction and retry state. They delete the attempts and publications and update the marker and run counters in one transaction. A completed marker prevents repeated deletion and re-archiving. Payload retention is independent. The `archived` transaction counter in a PURGE run represents the number of markers updated.
+
+Run `./build.sh --purge` from `scala-services/` to verify the packaged handler and in-memory management routes against disposable PostgreSQL and Floci.

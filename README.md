@@ -48,6 +48,8 @@ The first run downloads dependencies, builds the images and runs database migrat
 
 Open the [console](http://127.0.0.1:4173) and paste the **operator token** printed at startup. The **sender token** is for submitting transactions. Tokens expire after 15 minutes. Run `make local-token` to display the current operator token.
 
+Run [native Playwright browser tests](e2e-tests/README.md) with `make e2e-install` and `make e2e-local`.
+
 ### 2. Watch an invoice recover
 
 From the repository root, run the following command while the stack is up.
@@ -247,6 +249,10 @@ Define defaults in HOCON and place optional overrides such as `url = ${?POSTGRES
 | POSTGRES_USER | postgres |
 | POSTGRES_PASSWORD | Required for services. Tests default to demo. |
 | POSTGRES_POOL_SIZE | 8 for both services |
+
+## Archive and purge
+
+In **Archives & purge**, set the archive schedule and preview which transactions qualify. The separate global purge policy keeps history for 180 days after archiving by default. Weekly purging starts disabled. Manual purge requires a preview and typed confirmation. [Review deletion boundaries, scheduling and recovery](docs/ACCESS_AND_RETENTION.md#level-1-purge).
 
 ## Functional tests
 

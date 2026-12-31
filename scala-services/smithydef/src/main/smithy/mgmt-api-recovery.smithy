@@ -65,6 +65,7 @@ list AuditEntries { member: AuditEntry }
 
 @sensitive
 structure RecoveryDetail {
+    @timestampFormat("date-time") purgedAt: Timestamp
     @required transaction: RecoverySummary
     @required history: Attempts
     /// Original payload text, omitted unless requested by an operator and retained.

@@ -25,6 +25,11 @@ trait ArchiveBatchRepositoryDefault extends ArchiveBatchRepository:
       update archive_schedule set next_run=now()+every_hours*interval '1 hour'
       where exists(select 1 from queued)""".update.apply()
 
+    sql"""with due as (select * from purge_policy where enabled and next_run<=now() for update skip locked),
+          queued as (insert into archive_runs(operation,origin,actor,cutoff,retention_days)
+            select 'PURGE','SCHEDULED',actor,now()-retention_days*interval '24 hours',retention_days from due
+            on conflict do nothing returning id)
+          update purge_policy set next_run=now()+interval '168 hours' where exists(select 1 from queued)""".update.apply()
     process(limit)
     ()
   }
@@ -37,17 +42,26 @@ trait ArchiveBatchRepositoryDefault extends ArchiveBatchRepository:
   override def manual(runId: UUID, limit: Int, maxBatches: Int): IO[Unit] =
     execute(runId, None, limit, maxBatches)
 
-  private def execute(id: UUID, scheduleAge: Option[Int], limit: Int, maxBatches: Int): IO[Unit] =
+  override def purge(occurrence: UUID, days: Int, limit: Int, maxBatches: Int): IO[Unit] =
+    execute(occurrence, Some(days), limit, maxBatches, purging = true)
+
+  private def execute(id: UUID, scheduleAge: Option[Int], limit: Int, maxBatches: Int, purging: Boolean = false): IO[Unit] =
     def batch(remaining: Int): IO[Unit] =
       database.localTx { implicit session =>
         require(scheduleAge.forall(days => days >= 1 && days <= 36500) && limit > 0 && limit <= 1000 && remaining > 0)
         sql"set local lock_timeout = '2s'".execute.apply()
         if remaining == maxBatches then scheduleAge.foreach { ageDays =>
-          sql"""insert into archive_runs(id,origin,actor,cutoff)
+          if purging then
+            sql"""insert into archive_runs(id,operation,origin,actor,cutoff,retention_days)
+              select cast(${id.toString} as uuid),'PURGE','SCHEDULED',actor,now()-retention_days*interval '24 hours',retention_days
+              from purge_policy where enabled and retention_days=$ageDays and next_run is null
+              on conflict do nothing""".update.apply()
+          else sql"""insert into archive_runs(id,origin,actor,cutoff)
                 values (cast(${id.toString} as uuid),'SCHEDULED','eventbridge',
                         now()-$ageDays*interval '24 hours') on conflict do nothing""".update.apply()
         }
-        val scope = if scheduleAge.isDefined then sqls"true"
+        val scope = if purging then sqls"operation='PURGE' and origin='SCHEDULED'"
+                    else if scheduleAge.isDefined then sqls"operation='ARCHIVE'"
                     else sqls"origin='MANUAL' and id=cast(${id.toString} as uuid)"
         process(limit, scope)
       }.flatMap {
@@ -58,24 +72,30 @@ trait ArchiveBatchRepositoryDefault extends ArchiveBatchRepository:
     batch(maxBatches)
 
   private def process(limit: Int, scope: SQLSyntax = sqls"true")(using DBSession): Either[Throwable, Boolean] =
-    sql"""select id,cutoff from archive_runs where $scope and status in ('QUEUED','RUNNING')
+    sql"""select id,cutoff,operation from archive_runs where $scope and status in ('QUEUED','RUNNING')
           for update skip locked"""
-      .map(row => (row.string("id"), row.timestamp("cutoff").toInstant))
+      .map(row => (row.string("id"), row.timestamp("cutoff").toInstant, row.string("operation")))
       .single
       .apply()
-      .fold[Either[Throwable, Boolean]](Right(false)) { (id, cutoff) =>
+      .fold[Either[Throwable, Boolean]](Right(false)) { (id, cutoff, operation) =>
         val job = sqls"cast($id as uuid)"
         sql"savepoint archive_batch".execute.apply()
         try
-          val settled = ResolvedTransactions.settledBefore(sqls"$cutoff")
-          val selection = sqls"""$settled and not exists (
-            select 1 from archive_entries e where e.retry_management_id=r.retry_management_id)"""
+          val purging = operation == "PURGE"
+          val selection =
+            if purging then retryagain.common.purge.PurgeSelection.eligible(sqls"$cutoff")
+            else
+              val settled = ResolvedTransactions.settledBefore(sqls"$cutoff")
+              sqls"""$settled and not exists (
+                select 1 from archive_entries e where e.retry_management_id=r.retry_management_id)"""
+          val order = if purging then sqls"e.archived_at" else sqls"r.updated_at"
+          val locks = if purging then sqls"r,e,t" else sqls"r"
           val ids = sql"""select r.retry_management_id $selection
-            order by r.updated_at,r.retry_management_id limit $limit for update of r"""
+            order by $order,r.retry_management_id limit $limit for update of $locks"""
             .map(_.long(1))
             .list
             .apply()
-          val (attempts, publications) = move(job, ids)
+          val (attempts, publications) = if purging then erase(job, ids) else move(job, ids)
           val done                     = ids.size < limit
           sql"""update archive_runs set archived=archived+${ids.size}, attempts=attempts+$attempts,
             publications=publications+$publications, status=case when $done then 'COMPLETED' else 'RUNNING' end,
@@ -84,12 +104,23 @@ trait ArchiveBatchRepositoryDefault extends ArchiveBatchRepository:
         catch
           case NonFatal(error) =>
             sql"rollback to savepoint archive_batch".execute.apply()
-            val failure = "Batch rolled back. Retry the archive after checking storage."
+            val failure = "Batch rolled back. Retry the job after checking storage."
             sql"""update archive_runs set status='FAILED',failure=$failure,finished_at=clock_timestamp()
                   where id=$job""".update.apply()
             System.err.println(s"Archive $id rolled back: ${error.getClass.getSimpleName}")
             Left(error)
       }
+
+  private def erase(job: SQLSyntax, ids: List[Long])(using DBSession): (Int, Int) =
+    if ids.isEmpty then (0, 0)
+    else
+      val selected = sqls.in(sqls"retry_management_id", ids)
+      val attempts = sql"delete from archived_attempts where $selected".update.apply()
+      val publications = sql"delete from archived_outbox where $selected".update.apply()
+      val marked = sql"""update archive_entries set purged_at=clock_timestamp(),purge_run_id=$job
+        where $selected and purged_at is null""".update.apply()
+      require(marked == ids.size)
+      (attempts, publications)
 
   private def move(job: SQLSyntax, ids: List[Long])(using DBSession): (Int, Int) =
     if ids.isEmpty then (0, 0)

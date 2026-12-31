@@ -5,9 +5,10 @@ cd "$(dirname "$0")"
 # Each run owns a fresh database, including when two builds run concurrently.
 project="retryagain-ftests-$(uuidgen | tr '[:upper:]' '[:lower:]')"
 compose=(docker compose -p "$project" -f compose-ftests.yaml)
-if [[ ${1:-} == --archive-lambda ]]; then
+if [[ ${1:-} == --archive-lambda || ${1:-} == --purge ]]; then
   compose+=(-f floci-poc/compose.yaml)
   export CUCUMBER_FEATURES=classpath:cucumber/features/ArchiveSchedule.feature
+  if [[ $1 == --purge ]]; then export CUCUMBER_FEATURES=classpath:cucumber/features/Purge.feature; fi
   export ARCHIVE_LAMBDA_ZIP="$PWD/archive-service/target/archive-lambda.zip"
   sbt --server 'archiveService/lambdaZip'
 fi

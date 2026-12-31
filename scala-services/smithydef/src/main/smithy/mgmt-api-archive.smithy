@@ -33,6 +33,8 @@ structure ArchiveSchedule {
 }
 
 structure ArchiveRun {
+    @required operation: String
+    retentionDays: Integer
     @required id: UUID
     @required trigger: String
     @required status: String

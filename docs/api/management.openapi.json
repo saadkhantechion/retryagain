@@ -214,6 +214,9 @@
           "id": {
             "type": "string"
           },
+          "operation": {
+            "type": "string"
+          },
           "publications": {
             "format": "int64",
             "type": "integer"
@@ -221,6 +224,10 @@
           "requestedAt": {
             "format": "date-time",
             "type": "string"
+          },
+          "retentionDays": {
+            "format": "int32",
+            "type": "integer"
           },
           "status": {
             "type": "string"
@@ -234,6 +241,7 @@
           "attempts",
           "cutoff",
           "id",
+          "operation",
           "publications",
           "requestedAt",
           "status",
@@ -1114,6 +1122,30 @@
         ],
         "type": "object"
       },
+      "GetPurgePolicyResponseContent": {
+        "properties": {
+          "enabled": {
+            "type": "boolean"
+          },
+          "nextRun": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "retentionDays": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "scheduler": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "enabled",
+          "retentionDays",
+          "scheduler"
+        ],
+        "type": "object"
+      },
       "GetRecoveryAuditResponseContent": {
         "properties": {
           "entries": {
@@ -1157,6 +1189,10 @@
           },
           "payloadIsJson": {
             "type": "boolean"
+          },
+          "purgedAt": {
+            "format": "date-time",
+            "type": "string"
           },
           "transaction": {
             "$ref": "#/components/schemas/RecoverySummary"
@@ -1639,6 +1675,37 @@
           "matched",
           "pending",
           "previewId"
+        ],
+        "type": "object"
+      },
+      "PreviewPurgeResponseContent": {
+        "properties": {
+          "attempts": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "cutoff": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "eligible": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "publications": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "token": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "attempts",
+          "cutoff",
+          "eligible",
+          "publications",
+          "token"
         ],
         "type": "object"
       },
@@ -2168,6 +2235,46 @@
         ],
         "type": "object"
       },
+      "SetPurgePolicyRequestContent": {
+        "properties": {
+          "enabled": {
+            "type": "boolean"
+          },
+          "retentionDays": {
+            "format": "int32",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "enabled",
+          "retentionDays"
+        ],
+        "type": "object"
+      },
+      "SetPurgePolicyResponseContent": {
+        "properties": {
+          "enabled": {
+            "type": "boolean"
+          },
+          "nextRun": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "retentionDays": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "scheduler": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "enabled",
+          "retentionDays",
+          "scheduler"
+        ],
+        "type": "object"
+      },
       "SetSchedulerPoliciesResponseContent": {
         "properties": {
           "id": {
@@ -2272,6 +2379,9 @@
           "id": {
             "type": "string"
           },
+          "operation": {
+            "type": "string"
+          },
           "publications": {
             "format": "int64",
             "type": "integer"
@@ -2279,6 +2389,10 @@
           "requestedAt": {
             "format": "date-time",
             "type": "string"
+          },
+          "retentionDays": {
+            "format": "int32",
+            "type": "integer"
           },
           "status": {
             "type": "string"
@@ -2292,6 +2406,81 @@
           "attempts",
           "cutoff",
           "id",
+          "operation",
+          "publications",
+          "requestedAt",
+          "status",
+          "trigger"
+        ],
+        "type": "object"
+      },
+      "StartPurgeRequestContent": {
+        "properties": {
+          "confirmation": {
+            "type": "string"
+          },
+          "token": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "confirmation",
+          "token"
+        ],
+        "type": "object"
+      },
+      "StartPurgeResponseContent": {
+        "properties": {
+          "archived": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "attempts": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "cutoff": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "failure": {
+            "type": "string"
+          },
+          "finishedAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "operation": {
+            "type": "string"
+          },
+          "publications": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "requestedAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "retentionDays": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "status": {
+            "type": "string"
+          },
+          "trigger": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "archived",
+          "attempts",
+          "cutoff",
+          "id",
+          "operation",
           "publications",
           "requestedAt",
           "status",
@@ -2943,6 +3132,191 @@
         "summary": "Preview Archive",
         "tags": [
           "ArchiveApi"
+        ]
+      }
+    },
+    "/management/archives/purge": {
+      "get": {
+        "description": "Requires retryagain.manage.",
+        "operationId": "GetPurgePolicy",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GetPurgePolicyResponseContent"
+                }
+              }
+            },
+            "description": "GetPurgePolicy 200 response"
+          },
+          "401": {
+            "description": "Missing or invalid bearer token"
+          },
+          "403": {
+            "description": "Insufficient permissions or service mismatch"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StorageFailureErrorPayload"
+                }
+              }
+            },
+            "description": "StorageFailure 500 response"
+          }
+        },
+        "summary": "Get Purge Policy",
+        "tags": [
+          "PurgeApi"
+        ]
+      },
+      "put": {
+        "description": "Requires retryagain.manage. Send Content-Type: application/json; version=1.0 even for an empty body.",
+        "operationId": "SetPurgePolicy",
+        "requestBody": {
+          "content": {
+            "application/json; version=1.0": {
+              "schema": {
+                "$ref": "#/components/schemas/SetPurgePolicyRequestContent"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SetPurgePolicyResponseContent"
+                }
+              }
+            },
+            "description": "SetPurgePolicy 200 response"
+          },
+          "400": {
+            "description": "InvalidPurgeRequest 400 response"
+          },
+          "401": {
+            "description": "Missing or invalid bearer token"
+          },
+          "403": {
+            "description": "Insufficient permissions or service mismatch"
+          },
+          "415": {
+            "description": "Unsupported Content-Type or API version"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StorageFailureErrorPayload"
+                }
+              }
+            },
+            "description": "StorageFailure 500 response"
+          }
+        },
+        "summary": "Set Purge Policy",
+        "tags": [
+          "PurgeApi"
+        ]
+      }
+    },
+    "/management/archives/purge/preview": {
+      "get": {
+        "description": "Requires retryagain.manage.",
+        "operationId": "PreviewPurge",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PreviewPurgeResponseContent"
+                }
+              }
+            },
+            "description": "PreviewPurge 200 response"
+          },
+          "401": {
+            "description": "Missing or invalid bearer token"
+          },
+          "403": {
+            "description": "Insufficient permissions or service mismatch"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StorageFailureErrorPayload"
+                }
+              }
+            },
+            "description": "StorageFailure 500 response"
+          }
+        },
+        "summary": "Preview Purge",
+        "tags": [
+          "PurgeApi"
+        ]
+      }
+    },
+    "/management/archives/purge/runs": {
+      "post": {
+        "description": "Requires retryagain.manage. Send Content-Type: application/json; version=1.0 even for an empty body.",
+        "operationId": "StartPurge",
+        "requestBody": {
+          "content": {
+            "application/json; version=1.0": {
+              "schema": {
+                "$ref": "#/components/schemas/StartPurgeRequestContent"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StartPurgeResponseContent"
+                }
+              }
+            },
+            "description": "StartPurge 202 response"
+          },
+          "400": {
+            "description": "InvalidPurgeRequest 400 response"
+          },
+          "401": {
+            "description": "Missing or invalid bearer token"
+          },
+          "403": {
+            "description": "Insufficient permissions or service mismatch"
+          },
+          "409": {
+            "description": "ArchiveBusy 409 response"
+          },
+          "415": {
+            "description": "Unsupported Content-Type or API version"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StorageFailureErrorPayload"
+                }
+              }
+            },
+            "description": "StorageFailure 500 response"
+          }
+        },
+        "summary": "Start Purge",
+        "tags": [
+          "PurgeApi"
         ]
       }
     },

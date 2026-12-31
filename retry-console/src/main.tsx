@@ -80,7 +80,7 @@ const pages = [
   "Schedulers",
   "Submit message",
   "API clients",
-  "Archives",
+  "Archives & purge",
   "Users",
   "Bulk operations",
   "Callback credentials",
@@ -1485,7 +1485,7 @@ function Trace({
       </div>
       {writable && <OriginalPayload detail={detail} />}
       <h3>Attempt history</h3>
-      {!detail.history.length && <p>No attempts recorded.</p>}
+      {detail.purgedAt ? <p>Delivery history was purged on {new Date(detail.purgedAt).toLocaleString()}.</p> : !detail.history.length && <p>No attempts recorded.</p>}
       {detail.history.map((a) => (
         <article key={a.executionUUID}>
           <b>

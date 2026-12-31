@@ -18,6 +18,7 @@ trait ArchiveRepositoryDefault extends ArchiveRepository:
 
   private def readRun(r: WrappedResultSet) =
     ArchiveRun(
+      r.string("operation"),
       UUID.fromString(r.string("id")),
       r.string("origin"),
       r.string("status"),
@@ -26,6 +27,7 @@ trait ArchiveRepositoryDefault extends ArchiveRepository:
       r.long("archived"),
       r.long("attempts"),
       r.long("publications"),
+      r.intOpt("retention_days"),
       r.timestampOpt("finished_at").map(t => Timestamp.fromInstant(t.toInstant)),
       r.stringOpt("failure")
     )

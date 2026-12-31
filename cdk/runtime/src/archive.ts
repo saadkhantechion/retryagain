@@ -65,11 +65,11 @@ export function archive(
           "scheduler:DeleteSchedule",
         ],
         resources: [
-          stack.formatArn({
+          ...[schedule, schedule + "-purge"].map((name) => stack.formatArn({
             service: "scheduler",
             resource: "schedule",
-            resourceName: "default/" + schedule,
-          }),
+            resourceName: "default/" + name,
+          })),
         ],
       }),
       new iam.PolicyStatement({

@@ -193,6 +193,78 @@
           }
         },
         {
+          "name": "GetPurgePolicy",
+          "request": {
+            "description": "Requires retryagain.manage.",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{operatorToken}}"
+              }
+            ],
+            "method": "GET",
+            "url": "{{managementUrl}}/management/archives/purge"
+          }
+        },
+        {
+          "name": "SetPurgePolicy",
+          "request": {
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"enabled\": false,\n  \"retentionDays\": 1\n}"
+            },
+            "description": "Requires retryagain.manage. Send Content-Type: application/json; version=1.0 even for an empty body.",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{operatorToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json; version=1.0"
+              }
+            ],
+            "method": "PUT",
+            "url": "{{managementUrl}}/management/archives/purge"
+          }
+        },
+        {
+          "name": "PreviewPurge",
+          "request": {
+            "description": "Requires retryagain.manage.",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{operatorToken}}"
+              }
+            ],
+            "method": "GET",
+            "url": "{{managementUrl}}/management/archives/purge/preview"
+          }
+        },
+        {
+          "name": "StartPurge",
+          "request": {
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"confirmation\": \"replace-me\",\n  \"token\": \"replace-me\"\n}"
+            },
+            "description": "Requires retryagain.manage. Send Content-Type: application/json; version=1.0 even for an empty body.",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{operatorToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json; version=1.0"
+              }
+            ],
+            "method": "POST",
+            "url": "{{managementUrl}}/management/archives/purge/runs"
+          }
+        },
+        {
           "name": "StartArchive",
           "request": {
             "body": {
