@@ -35,4 +35,4 @@ The Compose installer starts the bulk retry worker alongside the scheduler. Conf
 
 Use Node 22, npm, AWS CLI, Docker Buildx and a bootstrapped AWS account. Follow the [infrastructure guide](cdk/README.md) and [runtime runbook](cdk/runtime.md). Start with `make foundation-synth runtime-synth POD_NAME=alpha VERSION="$(cat RUNTIME_VERSION)"`.
 
-Configure both stacks in `cdk/config.json`. Use `make runtime-build POD_NAME=alpha` to publish the staged images with the bundled RUNTIME_VERSION. Then use `make runtime-deploy POD_NAME=alpha VERSION="$(cat RUNTIME_VERSION)"`. The deployment runs Flyway before starting services. Preserve the prior images, console and configuration. Verify backups and schema compatibility before upgrades or rollback.
+Configure both stacks in `cdk/config.json`. Use `make runtime-build POD_NAME=alpha` to publish the staged images with the bundled RUNTIME_VERSION. Then use `make cdk-runtime-create POD_NAME=alpha VERSION="$(cat RUNTIME_VERSION)"`. The deployment runs Flyway before starting services. Preserve the prior images, console and configuration. Verify backups and schema compatibility before upgrades or rollback.

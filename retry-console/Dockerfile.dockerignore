@@ -1,0 +1,10 @@
+**
+!console-login.ts
+!retry-console/
+!retry-console/package.json
+!retry-console/package-lock.json
+!retry-console/index.html
+!retry-console/tsconfig.json
+!retry-console/vite.config.ts
+!retry-console/src/
+!retry-console/src/**

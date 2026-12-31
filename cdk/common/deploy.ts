@@ -1,5 +1,5 @@
 import { stackName } from "./names";
-import { verifyImages, verifyRuntime } from "../runtime/src/release";
+import { verifyImages, verifyKafka, verifyRuntime } from "../runtime/src/release";
 import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { Layer, loadConfig } from "./config";
@@ -63,7 +63,10 @@ function main() {
       .artifacts,
   );
   if (action !== "deploy") throw Error("Unexpected action");
-  if ("services" in c) verifyImages(c);
+  if ("services" in c) {
+    verifyKafka(c);
+    verifyImages(c);
+  }
   console.log("Deploying", target, "to", accountName, accountId, region);
   execFileSync(
     process.execPath,
@@ -74,7 +77,7 @@ function main() {
       assembly,
       target,
       "--require-approval",
-      "broadening",
+      process.env.CDK_REQUIRE_APPROVAL ?? "broadening",
     ],
     { env, stdio: "inherit" },
   );

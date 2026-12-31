@@ -14,13 +14,12 @@ import {
 import { identity } from "./identity";
 import { dashboard } from "./dashboard";
 import { ingress } from "./ingress";
-import { consoleAssets } from "./console";
 import { Construct } from "constructs";
 import { Runtime } from "../../common/config";
 import { prefix, props, tag, read, publish } from "../../common/parameters";
 
 export class RuntimeStack extends Stack {
-  constructor(scope: Construct, id: string, c: Runtime, assets?: string) {
+  constructor(scope: Construct, id: string, c: Runtime) {
     super(scope, id, props(c));
     tag(this, c);
     const get = (key: string) => read(this, prefix(c) + "/" + key);
@@ -136,10 +135,15 @@ export class RuntimeStack extends Stack {
           retention: c.logging.retentionDays,
           removalPolicy: RemovalPolicy.RETAIN,
         });
-      const ui =
-        c.console.enabled && name === "Management"
-          ? consoleAssets(this, c, runtime(workload + "TaskRoleArn"), assets)
-          : undefined;
+      const ui = c.console.enabled && name === "Management";
+      const logging = (stream: string) => ({
+        logDriver: "awslogs",
+        options: {
+          "awslogs-region": this.region,
+          "awslogs-group": logGroupName,
+          "awslogs-stream-prefix": stream,
+        },
+      });
       const definition = new ecs.CfnTaskDefinition(this, name + "Task", {
         family: resourcePrefix(c.pod, "runtime") + "-" + name.toLowerCase(),
         requiresCompatibilities: ["FARGATE"],
@@ -148,7 +152,6 @@ export class RuntimeStack extends Stack {
         memory: String(task.memoryMb),
         executionRoleArn: runtime(name + "ExecutionRoleArn"),
         taskRoleArn: runtime(workload + "TaskRoleArn"),
-        volumes: ui ? [{ name: "assets" }] : undefined,
         containerDefinitions: [
           {
             name,
@@ -163,26 +166,17 @@ export class RuntimeStack extends Stack {
               name,
               valueFrom,
             })),
-            logConfiguration: {
-              logDriver: "awslogs",
-              options: {
-                "awslogs-region": this.region,
-                "awslogs-group": logGroupName,
-                "awslogs-stream-prefix": name,
-              },
-            },
+            logConfiguration: logging(name),
           },
-          ...(ui?.containers ?? []).map((container) => ({
-            ...container,
-            logConfiguration: {
-              logDriver: "awslogs",
-              options: {
-                "awslogs-region": this.region,
-                "awslogs-group": logGroupName,
-                "awslogs-stream-prefix": name,
-              },
-            },
-          })),
+          ...(ui
+            ? [{
+                name: "Console",
+                image: runtime("ConsoleRepositoryUri") + ":" + c.version,
+                essential: true,
+                portMappings: [{ containerPort: 80 }],
+                logConfiguration: logging("Console"),
+              }]
+            : []),
         ],
       });
       new CfnOutput(this, name + "TaskDefinition", { value: definition.ref });
@@ -216,7 +210,6 @@ export class RuntimeStack extends Stack {
       services[name] = resource.attrName;
       new CfnOutput(this, name + "ServiceName", { value: resource.attrName });
       routes.forEach((r) => r.attach(resource));
-      ui?.attach(resource);
       {
         const target = new scaling.CfnScalableTarget(this, name + "Scale", {
           resourceId: "service/" + cluster.ref + "/" + resource.attrName,

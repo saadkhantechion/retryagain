@@ -19,7 +19,7 @@ function synth(layer: Layer, data: unknown) {
   const stack =
     "network" in c
       ? new FoundationStack(app, "Test", c)
-      : new RuntimeStack(app, "Test", c, "test/console");
+      : new RuntimeStack(app, "Test", c);
   assert.equal(stack.account, c.aws.accountId);
   assert.equal(stack.region, c.aws.region);
   const template = Template.fromStack(stack);
@@ -46,7 +46,7 @@ for (const stage of ["small", "resilient"]) {
     p.resourceCountIs("AWS::EC2::VPC", 1);
     p.resourceCountIs("AWS::RDS::DBInstance", 1);
     p.resourceCountIs("AWS::EC2::Instance", stage === "resilient" ? 3 : 1);
-    p.resourceCountIs("AWS::ECR::Repository", 6);
+    p.resourceCountIs("AWS::ECR::Repository", 7);
     r.resourceCountIs("AWS::ECS::Service", 4);
     r.resourceCountIs("AWS::ECS::TaskDefinition", 6);
     assert.deepEqual(references(p), []);
@@ -150,6 +150,9 @@ for (const stage of ["small", "resilient"]) {
           .join("");
         const id = Number(script.match(/NODE=(\d+)/)[1]);
         seen.add(id);
+        assert.ok(script.includes("DISK_ID=Broker" + id + "Data"));
+        assert.ok(script.includes("cloudformation signal-resource"));
+        assert.equal(t.toJSON().Resources.KafkaReady.CreationPolicy.ResourceSignal.Count, 1);
         assert.ok(script.includes("VOLUME=Broker" + id + "Data"));
         assert.ok(
           script.includes(
@@ -226,7 +229,15 @@ test("Runtime dashboard, host isolation and HTTPS routing", () => {
   const c = config("runtime");
   const t = synth("runtime", c);
   t.resourceCountIs("AWS::CloudWatch::Dashboard", 1);
-  t.resourceCountIs("Custom::CDKBucketDeployment", 1);
+  t.resourceCountIs("Custom::CDKBucketDeployment", 0);
+  t.resourceCountIs("AWS::S3::Bucket", 0);
+  const task = t.toJSON().Resources.ManagementTask.Properties;
+  assert.deepEqual(task.ContainerDefinitions.map((v: { Name: string }) => v.Name), [
+    "Management", "Console",
+  ]);
+  assert.equal(task.Volumes, undefined);
+  assert.match(JSON.stringify(task.ContainerDefinitions[1].Image), /ConsoleRepositoryUri/);
+  assert.ok(JSON.stringify(task.ContainerDefinitions[1].Image).includes(":" + c.version));
   t.hasResourceProperties("AWS::ElasticLoadBalancingV2::Listener", {
     Protocol: "HTTPS",
     Port: 443,
@@ -371,6 +382,9 @@ test("Domain-free pilot restricts viewers and routes authenticated requests to t
   assert.equal(acl.Scope, "CLOUDFRONT");
   assert.deepEqual(acl.Rules[0].Action, { Allow: {} });
   assert.deepEqual(one("WAFv2::IPSet").Addresses, c.ingress.allowedCidrs);
+  const resources = t.toJSON().Resources;
+  assert.ok(resources.ConsoleDistribution.DependsOn.includes("OriginReady"));
+  assert.deepEqual(resources.OriginReady.Properties.Id, { "Fn::GetAtt": ["PrivateOrigin", "Id"] });
   const dist = one("CloudFront::Distribution").DistributionConfig;
   assert.ok(dist.WebACLId);
   assert.equal(dist.ViewerCertificate.CloudFrontDefaultCertificate, true);
@@ -526,7 +540,7 @@ test("Optional ingestion and bulk services have dedicated logins and matching re
     r.services[key] = { ...r.services.executor, enabled: true };
   const base = synth("foundation", p);
   const app = synth("runtime", r);
-  base.resourceCountIs("AWS::ECR::Repository", 8);
+  base.resourceCountIs("AWS::ECR::Repository", 9);
   app.resourceCountIs("AWS::ECS::Service", 6);
   const keys = published(base);
   for (const key of references(app)) assert.ok(keys.includes(key), key);
@@ -583,7 +597,7 @@ test("two pods use independent names, roles, and Parameter Store paths", () => {
       new FoundationStack(new App({ context }), f, c.foundation),
     );
     const runtime = Template.fromStack(
-      new RuntimeStack(new App({ context }), r, c.runtime, "test/console"),
+      new RuntimeStack(new App({ context }), r, c.runtime),
     );
     const prefix = `qtxl-${pod}-fdt`;
     foundation.hasResourceProperties("AWS::RDS::DBInstance", {
@@ -628,6 +642,7 @@ test("one immutable version selects every runtime image including the archive La
   const tags = images(runtime);
   assert.deepEqual(tags.map((i) => i.name).sort(), [
     "archive",
+    "console",
     "executor",
     "management",
     "migrator",

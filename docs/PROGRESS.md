@@ -2,7 +2,13 @@
 
 **Current milestone — MS35 · API-first integration and documentation · verified locally**
 
-**Next action —** Check the MS35 API contracts job on the next push. Review the live, billable validation pod and arrange operator access before the authenticated smoke test.
+**Next action —** Review archiving and purge requirements. Authenticated operator checks remain open.
+
+**2026-12-30 · RA-007 and RA-036 · Live validation** — Both stacks reached CREATE_COMPLETE with 132 foundation and 88 runtime resources. Database setup and Flyway succeeded. Four ECS services reached steady state and all three target groups were healthy. All seven image references used 20261231_0051_794bdde. Archive Lambda was active. After updating the WAF allowlist, the console, assets, login discovery and Cognito sign-in page returned 200. The unauthenticated dashboard API returned 401. All 41 CDK tests passed. MS35 remains current.
+
+**2026-12-30 · RA-007 and RA-036 · Validation foundation rebuilt** — MS35 remains current. Runtime rollback ended in ROLLBACK_FAILED on PrivateOrigin. Normal stack deletion succeeded on retry. Destroyed and recreated validation foundation in us-east-1. All 132 resources reached CREATE_COMPLETE, including KafkaReady. Fresh EBS initialization required no manual permit. Verified three in-sync execution partitions, both AWSCURRENT client secrets, runtime Kafka preflight, both broker alarms OK, PostgreSQL available and seven ECR repositories. All 41 CDK tests passed and both stacks synthesized. CloudFront origin polling awaits live runtime deployment.
+
+**2026-12-30 · RA-007 and RA-036 · Build changes awaiting review** — Make and Bash now coordinate ECR publication, with Docker/publish for source modules and a versioned console image. CDK provisions the additional repository and deploys the console alongside management. The latest validation deployment is foundation only and predates the console repository. No execution or AWS changes for this revision. MS35 remains current.
 
 **2026-12-30 · RA-007, RA-036, RA-038 · Versioned runtime rollout** — MS35 remains current. Removed the prior validation stacks and deployed 129 foundation and 76 runtime resources in us-east-1. Published six immutable images as `20261230_0739_55a886d` from the working tree. Database setup and Flyway V001 exited 0 before startup. Four ECS services reached 1/1 on the selected version. The Lambda container processed a test invocation. Verified the restricted CloudFront console, assets and login (200), Cognito redirects and unauthenticated dashboard (401). No operator was created. The prior pool and uploader logs were retained. The CLI status checker failed after stack creation, then passed independently after fixing its output format. No second rollout.
 

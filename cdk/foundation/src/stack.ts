@@ -100,20 +100,25 @@ export class FoundationStack extends Stack {
       "Executor",
       ...Object.keys(logins).filter((k) => k !== "Receiver"),
     ];
-    for (const name of components) {
+    const createRepository = (name: string) => {
       const repository = new ecr.Repository(this, name + "Images", {
         imageScanOnPush: true,
         imageTagMutability: ecr.TagMutability.IMMUTABLE,
         removalPolicy: removal,
         emptyOnDelete: !protectData,
       });
+      runtime(name + "RepositoryUri", repository.repositoryUri);
+      return repository;
+    };
+    const consoleRepository = createRepository("Console");
+    for (const name of components) {
+      const repository = createRepository(name);
       const group = new logs.LogGroup(this, name + "Logs", {
         retention: protectData
           ? logs.RetentionDays.THREE_MONTHS
           : logs.RetentionDays.ONE_WEEK,
         removalPolicy: removal,
       });
-      runtime(name + "RepositoryUri", repository.repositoryUri);
       runtime(name + "LogGroupName", group.logGroupName);
       if (name === "Archive") {
         const role = new iam.Role(this, "ArchiveExecution", {
@@ -142,6 +147,7 @@ export class FoundationStack extends Stack {
       });
       const task = new iam.Role(this, name + "Task", { assumedBy: tasks });
       repository.grantPull(execution);
+      if (name === "Management") consoleRepository.grantPull(execution);
       execution.addToPolicy(
         new iam.PolicyStatement({
           actions: ["logs:CreateLogStream", "logs:PutLogEvents"],

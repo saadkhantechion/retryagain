@@ -3,6 +3,7 @@ import {
   Stack,
   RemovalPolicy,
   CfnOutput,
+  CfnWaitCondition,
   aws_ec2 as ec2,
   aws_iam as iam,
   aws_route53 as dns,
@@ -61,6 +62,11 @@ export function kafka(stack: Stack, c: Settings, n: Network) {
   const identity = secret("BrokerIdentity");
   const producerSecretArn = secret("ProducerLogin");
   const consumerSecretArn = secret("ConsumerLogin");
+  // A signal on the instance itself would deadlock its volume attachment and DNS.
+  const ready = new CfnWaitCondition(stack, "KafkaReady", {});
+  ready.cfnOptions.creationPolicy = {
+    resourceSignal: { count: 1, timeout: "PT25M" },
+  };
   function profileFor(primary: boolean) {
     const role = new iam.Role(stack, primary ? "BrokerRole" : "ReplicaRole", {
       assumedBy: new iam.ServicePrincipal("ec2.amazonaws.com"),
@@ -96,6 +102,22 @@ export function kafka(stack: Stack, c: Settings, n: Network) {
         conditions: {
           StringEquals: { "cloudwatch:namespace": "RetryAgain/Kafka" },
         },
+      }),
+    );
+    role.addToPolicy(
+      new iam.PolicyStatement({
+        actions: [
+          "cloudformation:DescribeStacks",
+          ...(primary ? ["cloudformation:SignalResource"] : []),
+        ],
+        resources: [stack.stackId],
+      }),
+    );
+    role.addToPolicy(
+      new iam.PolicyStatement({
+        actions: ["ec2:DescribeVolumes"],
+        resources: ["*"],
+        conditions: { StringEquals: { "aws:RequestedRegion": c.aws.region } },
       }),
     );
     return new iam.CfnInstanceProfile(
@@ -177,6 +199,9 @@ export function kafka(stack: Stack, c: Settings, n: Network) {
         REGION: c.aws.region,
         NODE: i + 1,
         VOLUME: data.ref,
+        STACK_ID: stack.stackId,
+        DISK_ID: stack.getLogicalId(data),
+        READY_ID: stack.getLogicalId(ready),
         ...(workerLogins
           ? {
               INGRESS_ARN: workerLogins.KafkaReceiver,
@@ -207,11 +232,12 @@ export function kafka(stack: Stack, c: Settings, n: Network) {
         comparisonOperator: "LessThanThreshold",
         treatMissingData: "breaching",
       });
-      new ec2.CfnVolumeAttachment(stack, id + "Attachment", {
+      const attachment = new ec2.CfnVolumeAttachment(stack, id + "Attachment", {
         instanceId: instance.ref,
         volumeId: data.ref,
         device: "/dev/sdf",
       });
+      ready.addResourceDependency(attachment);
       new dns.ARecord(stack, id + "Address", {
         zone,
         ttl: Duration.seconds(60),

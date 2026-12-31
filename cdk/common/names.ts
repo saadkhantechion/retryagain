@@ -11,7 +11,7 @@ export const stackName = (pod: string, layer: Layer) => `qtxl-${pod}-${layer}`;
 export const resourcePrefix = (pod: string, layer: Layer) =>
   `qtxl-${pod}-${layer === "foundation" ? "fdt" : "rt"}`;
 
-// Name generated resources too, including the CDK providers used by console uploads.
+// Name generated resources too, including CDK providers.
 const properties: Record<string, string> = {
   "AWS::IAM::Role": "RoleName",
   "AWS::IAM::Policy": "PolicyName",
@@ -26,7 +26,6 @@ const properties: Record<string, string> = {
   "AWS::CloudWatch::Alarm": "AlarmName",
   "AWS::Lambda::Function": "FunctionName",
   "AWS::Lambda::LayerVersion": "LayerName",
-  "AWS::S3::Bucket": "BucketName",
   "AWS::ElasticLoadBalancingV2::LoadBalancer": "Name",
   "AWS::ElasticLoadBalancingV2::TargetGroup": "Name",
   "AWS::WAFv2::IPSet": "Name",
@@ -58,8 +57,6 @@ export function applyNames(stack: Stack, c: Settings | Runtime) {
           suffix = suffix
             .replace(/target(group)?$/, "")
             .replace("management", "mgmt");
-        if (type === "AWS::S3::Bucket")
-          suffix = "console-" + stack.account + "-" + stack.region;
         if (suffix.length > 38)
           suffix = suffix.slice(0, 26) + suffix.slice(-12);
         const name = prefix + "-" + suffix;

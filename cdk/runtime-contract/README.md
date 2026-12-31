@@ -8,6 +8,7 @@ Foundation publishes parameters under `/qtxl-${POD_NAME}-fdt/`. Runtime publishe
 | postgres | PostgresHost, PostgresDatabase, PostgresPort |
 | runtime | ContractVersion (1), ApplicationSecretArn, MigrationSecretArn |
 | runtime | KafkaBootstrapServers, KafkaProducerSecretArn, KafkaConsumerSecretArn, KafkaTopic |
+| runtime | ConsoleRepositoryUri for the versioned Nginx container in the management task |
 | runtime | Each workload name followed by RepositoryUri, LogGroupName, ExecutionRoleArn or TaskRoleArn |
 | kafka | TopicSettings for created brokers |
 

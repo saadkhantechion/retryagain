@@ -27,6 +27,10 @@ for name in ("migrator","archive","scheduler","executor","receiver","management"
     assert not list(dest.rglob("*.pem"))
 shutil.copytree(root/"retry-console/dist",out/"retry-console/dist")
 shutil.copy2(root/"retry-console/nginx.conf",out/"retry-console")
+(out/"scripts").mkdir(exist_ok=True)
+shutil.copy2(root/"scripts/runtime-build.sh",out/"scripts")
+shutil.copy2(root/"retry-console/Dockerfile",out/"retry-console")
+(out/"retry-console/Dockerfile.dockerignore").write_text("**\n!retry-console/\n!retry-console/dist/\n!retry-console/dist/**\n")
 # Include both platform apps and their shared helpers.
 for folder,pattern in (("common","*.ts"),("common","*.sh"),("foundation/src","*.ts"),("runtime/src","*.ts"),("runtime-contract","README.md")):
     for src in (root/"cdk"/folder).glob(pattern):

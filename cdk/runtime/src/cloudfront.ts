@@ -1,6 +1,11 @@
 import { resourcePrefix } from "../../common/names";
 import {
   Stack,
+  CustomResource,
+  Duration,
+  custom_resources,
+  aws_lambda as lambda,
+  aws_iam as iam,
   aws_cloudfront as cf,
   aws_wafv2 as waf,
   aws_elasticloadbalancingv2 as alb,
@@ -50,6 +55,47 @@ export function cloudfront(
     },
   });
   origin.addResourceDependency(listener);
+  // CloudFormation can return the ID while CloudFront still rejects associations.
+  const poll = new lambda.Function(stack, "OriginStatus", {
+    runtime: lambda.Runtime.NODEJS_22_X,
+    handler: "index.handler",
+    timeout: Duration.seconds(30),
+    code: lambda.Code.fromInline(`
+const {CloudFrontClient,GetVpcOriginCommand}=require("@aws-sdk/client-cloudfront");
+const client=new CloudFrontClient({});
+exports.handler=async event=>{
+  try {
+    const {VpcOrigin}=await client.send(new GetVpcOriginCommand({Id:event.ResourceProperties.Id}));
+    if(VpcOrigin.Status==="Failed") throw Error("CloudFront VPC origin failed");
+    return {IsComplete:VpcOrigin.Status==="Deployed"};
+  } catch(error) {
+    if(error.$metadata?.httpStatusCode!==404) throw error;
+    return {IsComplete:event.RequestType==="Delete"};
+  }
+};`),
+  });
+  poll.addToRolePolicy(
+    new iam.PolicyStatement({
+      actions: ["cloudfront:GetVpcOrigin"],
+      resources: [origin.attrArn],
+    }),
+  );
+  const provider = new custom_resources.Provider(stack, "OriginProvider", {
+    onEventHandler: new lambda.Function(stack, "OriginEvent", {
+      runtime: lambda.Runtime.NODEJS_22_X,
+      handler: "index.handler",
+      code: lambda.Code.fromInline(
+        "exports.handler=async e=>({PhysicalResourceId:e.ResourceProperties.Id});",
+      ),
+    }),
+    isCompleteHandler: poll,
+    queryInterval: Duration.seconds(20),
+    totalTimeout: Duration.minutes(30),
+  });
+  const ready = new CustomResource(stack, "OriginReady", {
+    serviceToken: provider.serviceToken,
+    properties: { Id: origin.attrId, Endpoint: origin.vpcOriginEndpointConfig },
+  });
   const distribution = new cf.CfnDistribution(stack, "ConsoleDistribution", {
     distributionConfig: {
       enabled: true,
@@ -82,5 +128,6 @@ export function cloudfront(
       },
     },
   });
+  distribution.node.addDependency(ready);
   return distribution.attrDomainName;
 }

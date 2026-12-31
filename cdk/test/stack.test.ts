@@ -45,7 +45,7 @@ for (const stage of ["small", "resilient"]) {
           "AWS::SecretsManager::Secret",
           (db ? 0 : 2) + (kafka ? 0 : 3),
         );
-        t.resourceCountIs("AWS::ECR::Repository", 6);
+        t.resourceCountIs("AWS::ECR::Repository", 7);
         t.resourceCountIs("AWS::ECS::Service", 0);
         const outputs = t.toJSON().Outputs;
         assert.equal(outputs.ContractVersion.Value, "1");

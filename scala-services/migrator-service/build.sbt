@@ -15,7 +15,11 @@ libraryDependencies ++= Seq(
 )
 
 executableScriptName := "retryagain-migrator"
-Docker / packageName := executableScriptName.value
+Docker / dockerRepository := RuntimeImages.repository
+Docker / packageName := RuntimeImages.name(executableScriptName.value, "migrator")
+Universal / sourceDirectory ~= { original =>
+  sys.env.get("RUNTIME_PACKAGE_DIR").map(path => file(path)).getOrElse(original)
+}
 Docker / version     := version.value
 dockerBaseImage      := "eclipse-temurin:21-jre"
 dockerUpdateLatest   := false

@@ -8,10 +8,5 @@ export function launch(layer: Layer) {
   const config = loadConfig(layer);
   const name = stackName(config.pod, layer);
   if ("network" in config) new FoundationStack(app, name, config);
-  else {
-    const assets = process.env.RA_ASSETS;
-    if (config.console.enabled && !assets)
-      throw Error("Build the console with the runtime Make target");
-    new RuntimeStack(app, name, config, assets);
-  }
+  else new RuntimeStack(app, name, config);
 }

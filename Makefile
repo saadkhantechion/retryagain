@@ -100,12 +100,18 @@ cdk-test: ## Validate CDK configuration and stack boundaries
 cdk-preflight: ## Check first-install settings
 	bash cdk/run.sh preflight
 
-.PHONY: foundation-synth foundation-deploy runtime-synth runtime-deploy runtime-build
-foundation-synth foundation-deploy runtime-synth runtime-deploy: ## Run CDK operation with POD_NAME and optional AWS_ACCOUNT_ID
+.PHONY: foundation-synth runtime-synth cdk-foundation-create cdk-runtime-create cdk-foundation-destroy cdk-runtime-destroy runtime-build
+foundation-synth runtime-synth cdk-foundation-create cdk-runtime-create cdk-foundation-destroy cdk-runtime-destroy: ## Run CDK operation with POD_NAME and optional AWS_ACCOUNT_ID
 	bash cdk/run.sh $@
 
+.PHONY: cdk-runtime-destroy
+cdk-runtime-destroy:
+
 runtime-build: ## Build and publish one immutable version for all runtime images
-	@export VERSION="$$(date -u +%Y%m%d_%H%M)_$$(git rev-parse --short HEAD)" && bash cdk/run.sh runtime-build && echo "VERSION=$$VERSION"
+	@set -eu; \
+	sha=$$(git rev-parse --short HEAD); \
+	export VERSION="$$(date -u +%Y%m%d_%H%M)_$$sha"; \
+	bash scripts/runtime-build.sh
 
 .PHONY: release release-check
 release: ## Package an internal customer release candidate with VERSION=x.y.z[-prerelease]

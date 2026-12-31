@@ -1,17 +1,5 @@
 import { execFileSync } from "node:child_process";
-import {
-  mkdtempSync,
-  symlinkSync,
-  mkdirSync,
-  copyFileSync,
-  cpSync,
-  rmSync,
-  readFileSync,
-  existsSync,
-} from "node:fs";
-import { tmpdir, homedir } from "node:os";
-import { resolve } from "node:path";
-import { loadConfig, Runtime } from "../../common/config";
+import { Runtime } from "../../common/config";
 import { prefix } from "../../common/parameters";
 
 export function images(c: Runtime, service?: string) {
@@ -19,6 +7,7 @@ export function images(c: Runtime, service?: string) {
     .filter(([, s]) => s.enabled)
     .map(([name]) => ({ name, tag: c.version }));
   if (c.migration) list.push({ name: "migrator", tag: c.version });
+  if (c.console.enabled) list.push({ name: "console", tag: c.version });
   list.push({ name: "archive", tag: c.version });
   const selected = list.filter((s) => !service || service === s.name);
   if (!selected.length) throw Error("No enabled image matches SERVICE");
@@ -61,6 +50,51 @@ function repository(c: Runtime, name: string) {
     throw Error("Unexpected ECR repository");
   return uri;
 }
+export function verifyKafka(c: Runtime) {
+  const keys: Record<string, string> = {
+    scheduler: "KafkaProducerSecretArn",
+    executor: "KafkaConsumerSecretArn",
+    kafkaReceiver: "KafkaReceiverKafkaSecretArn",
+    bulkRetryWorker: "BulkRetryWorkerKafkaSecretArn",
+    ...(c.ingressService ? { receiver: "ReceiverKafkaSecretArn" } : {}),
+  };
+  for (const [name, key] of Object.entries(keys)) {
+    if (
+      !Object.entries(c.services).some(
+        ([id, svc]) => id === name && svc.enabled,
+      )
+    )
+      continue;
+    const arn = aws(
+      c,
+      "ssm",
+      "get-parameter",
+      "--name",
+      prefix(c) + "/runtime/" + key,
+      "--query",
+      "Parameter.Value",
+    );
+    const stages: string[][] =
+      JSON.parse(
+        aws(
+          c,
+          "secretsmanager",
+          "describe-secret",
+          "--secret-id",
+          arn,
+          "--query",
+          "VersionIdsToStages.*",
+          "--output",
+          "json",
+        ),
+      ) ?? [];
+    if (!stages.some((s) => s.includes("AWSCURRENT")))
+      throw Error(
+        key +
+          " has no AWSCURRENT version. Check foundation Kafka initialization before deploying runtime.",
+      );
+  }
+}
 export function verifyImages(c: Runtime) {
   for (const { name, tag } of images(c)) {
     const repo = repository(c, name).split("/")[1];
@@ -77,145 +111,6 @@ export function verifyImages(c: Runtime) {
     );
   }
 }
-if (require.main === module) build(loadConfig("runtime"));
-function build(c: Runtime) {
-  if (
-    aws(c, "sts", "get-caller-identity", "--query", "Account") !==
-    c.aws.accountId
-  )
-    throw Error("Unexpected AWS account");
-  const dir = mkdtempSync(resolve(tmpdir(), "retryagain-release-"));
-  try {
-    const bundle = process.env.POSTGRES_CA || dir + "/rds.pem";
-    if (!process.env.POSTGRES_CA)
-      execFileSync("curl", [
-        "--fail",
-        "--silent",
-        "--show-error",
-        "--proto",
-        "=https",
-        "--output",
-        bundle,
-        "https://truststore.pki.rds.amazonaws.com/" +
-          c.aws.region +
-          "/" +
-          c.aws.region +
-          "-bundle.pem",
-      ]);
-    const plugins = resolve(
-      process.env.DOCKER_CONFIG || resolve(homedir(), ".docker"),
-      "cli-plugins",
-    );
-    if (existsSync(plugins)) symlinkSync(plugins, dir + "/cli-plugins", "dir");
-    if (
-      !bundle ||
-      !readFileSync(bundle, "utf8").includes("BEGIN CERTIFICATE") ||
-      readFileSync(bundle, "utf8").includes("PRIVATE KEY")
-    )
-      throw Error("Set POSTGRES_CA to a public PEM trust bundle");
-    const registry =
-      c.aws.accountId + ".dkr.ecr." + c.aws.region + ".amazonaws.com";
-    mkdirSync(dir + "/files/conf", { recursive: true });
-    copyFileSync(bundle, dir + "/files/conf/postgres-ca.pem");
-    const socket =
-      process.env.DOCKER_HOST ??
-      execFileSync(
-        "docker",
-        ["context", "inspect", "--format", "{{.Endpoints.docker.Host}}"],
-        { encoding: "utf8" },
-      ).trim();
-    const env = {
-      ...process.env,
-      DOCKER_CONFIG: dir,
-      DOCKER_HOST: socket,
-      DOCKER_CONTEXT: "",
-    };
-    const selected = images(c);
-    execFileSync(
-      "docker",
-      ["login", "--username", "AWS", "--password-stdin", registry],
-      { env, input: aws(c, "ecr", "get-login-password") },
-    );
-    for (const { name, tag } of selected) {
-      const repo = repository(c, name);
-      console.log("Publishing", repo + ":" + tag);
-      let stage: string | undefined;
-      if (existsSync("../VERSION")) {
-        if (tag !== readFileSync("../RUNTIME_VERSION", "utf8").trim())
-          throw Error("Image tag must match the packaged release");
-        stage = resolve(dir, "stage-" + name);
-        cpSync(
-          resolve(
-            "../images",
-            name.replace(/[A-Z]/g, (x) => "-" + x.toLowerCase()),
-          ),
-          stage,
-          { recursive: true },
-        );
-        const layer = readFileSync(stage + "/Dockerfile", "utf8").match(
-          /^COPY (\d+\/opt) /m,
-        )?.[1];
-        if (!layer) throw Error("Unrecognized native package");
-        const conf = resolve(stage, layer, "docker/conf");
-        mkdirSync(conf, { recursive: true });
-        copyFileSync(bundle, conf + "/postgres-ca.pem");
-      } else {
-        const project = name + "Service";
-        const result = execFileSync(
-          "sbt",
-          [
-            "--server",
-            "show " + project + "/Docker/version",
-            "set " +
-              project +
-              " / Universal / sourceDirectory := file(" +
-              JSON.stringify(dir + "/files") +
-              ")",
-            "show " + project + "/Docker/stage",
-          ],
-          {
-            cwd: "../scala-services",
-            env: { ...process.env, ARCHIVE_LAMBDA_IMAGE: "true", VERSION: tag },
-            encoding: "utf8",
-            maxBuffer: 1024 * 1024 * 16,
-          },
-        );
-        if (!result.includes("[info] " + tag + "\n"))
-          throw Error("Unexpected sbt version for " + name);
-        stage = result.match(/^\[info\] (\/.*\/docker\/stage)$/m)?.[1];
-      }
-      if (!stage || !existsSync(stage + "/Dockerfile"))
-        throw Error("Missing native packager stage for " + name);
-      if (
-        name === "archive" &&
-        !readFileSync(stage + "/Dockerfile", "utf8").includes(
-          "ArchiveLambda::handle",
-        )
-      )
-        throw Error("Missing archive Lambda stage");
-      execFileSync(
-        "docker",
-        [
-          "buildx",
-          "build",
-          "--platform",
-          "linux/amd64",
-          "--provenance=false",
-          "--sbom=false",
-          "--push",
-          "-t",
-          repo + ":" + tag,
-          stage,
-        ],
-        { stdio: "inherit", env },
-      );
-    }
-    verifyImages(c);
-  } finally {
-    rmSync(dir, { recursive: true, force: true });
-  }
-}
-
 export function verifyRuntime(c: Runtime, target: string) {
   const output = JSON.parse(
     aws(

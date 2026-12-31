@@ -30,19 +30,23 @@ Inspect `cdk/generated/cdk.out-${POD_NAME}-{foundation,runtime}/`. Offline synth
 
 ## Deploy
 
+Both create targets default to CDK's `broadening` approval mode. To skip the CDK approval prompt for one deployment, use `make cdk-foundation-create CDK_REQUIRE_APPROVAL=never` or `make cdk-runtime-create VERSION="$VERSION" CDK_REQUIRE_APPROVAL=never`. Review security changes before using this option.
+
 Select a bootstrapped account with AWS CLI credentials. Deployment resolves the account via STS and rejects a conflicting explicit ID. The wrapper verifies stack name, account and region before deploying.
 
 ```sh
 export AWS_ACCOUNT_ID=$(aws sts get-caller-identity --query Account --output text)
 make cdk-preflight
-make foundation-deploy
-# Verify Kafka readiness before rollout.
+make cdk-foundation-create
+# For managed brokers, wait for the KafkaReady signal before building.
 make runtime-build
 # Substitute the VERSION printed by the build.
-make runtime-deploy VERSION=20261230_1430_a1b2c3d
+make cdk-runtime-create VERSION=20261230_1430_a1b2c3d
 ```
 
-The build uses UTC and the short Git SHA to tag all images once. It publishes immutable tags to ECR and prints VERSION after verification. See [runtime rollout](runtime.md) for automatic migrations, archive Lambda and service checks.
+On initial creation with EC2 Kafka, foundation waits up to 25 minutes after volume attachment for topic setup, full in-sync replication and current producer and consumer credentials. See [broker initialization](kafka.md#encrypted-disk-first-boot). Runtime deployment requires secretsmanager:DescribeSecret to verify AWSCURRENT for enabled Kafka clients before submitting the change set. CloudFront waits for the private origin to reach Deployed before associating the distribution.
+
+Update foundation before the first build to provision the console repository and grant the management execution role pull access. The build uses UTC and the short Git SHA to tag all images once. Bash publishes the console first and calls sbt-native-packager’s `Docker/publish` for the Scala modules. It prints VERSION after verifying the ECR tags. See [runtime rollout](runtime.md) for automatic migrations, archive Lambda and service checks.
 
 **Existing installations** — New stack names create separate installations. Renaming physical resources can require replacement. Review change sets, inventory existing resources, back up data and plan imports or migration before switching traffic. Never assume a new pod adopts the previous database or broker disks.
 
@@ -66,6 +70,17 @@ The default uses self-managed EC2 infrastructure for the internal execution topi
 
 [Kafka operations and acceptance checks](kafka.md) cover the systemd bootstrap, authenticated KRaft quorum, topic ACLs, CloudWatch readiness, disk reuse and manual certificate rotation. Run `make kafka-test` for isolated development and production topology tests. Verify AWS connectivity, EBS attachment and recovery in an approved account before rollout. Imported Kafka credentials must include username, password and ca as described in the runbook.
 
+The create targets update an existing stack in place when CloudFormation permits it. Review the change set for resource replacements.
+
 ## Cost and teardown
+
+Use the same AWS profile, region and POD_NAME as creation. Neither destroy command needs VERSION. Each waits for deletion to complete. Skip the runtime command if only foundation exists.
+
+```sh
+make cdk-runtime-destroy POD_NAME=alpha
+make cdk-foundation-destroy POD_NAME=alpha
+```
+
+`cdk-runtim-destroy` is an alias for `cdk-runtime-destroy`. Foundation destruction is blocked while the pod has a runtime stack.
 
 Remove runtime before foundation after validating backups. With protection disabled, deletion can destroy the database, broker disks, repositories, logs and secrets. Inventory retained Cognito pools, snapshots and other retained resources for continuing charges.
