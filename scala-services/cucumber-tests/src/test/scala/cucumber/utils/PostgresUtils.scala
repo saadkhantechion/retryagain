@@ -50,6 +50,8 @@ object PostgresUtils:
   def truncateTables(): Unit =
     transaction { implicit session =>
       requireTestDatabase()
+      sql"truncate table purge_policy".execute.apply()
+      sql"insert into purge_policy default values".update.apply()
       sql"""truncate table alert_events, alert_rules, archived_attempts, archived_outbox, archive_entries, archive_schedule, archive_runs,
               recovery_audit, bulk_controls, bulk_outbox, bulk_retry_items, dead_letters, bulk_retry, retry_attempts, retry_outbox, retry_management, transactions,
               configuration_history, app_users, policies, schedulers, callbacks restart identity""".execute.apply()

@@ -661,6 +661,14 @@ test("one immutable version selects every runtime image including the archive La
     ),
   );
   assert.ok(!resources.ArchiveService && !resources.ArchiveTask);
+  const grants = Object.values(template.findResources("AWS::IAM::Policy"))
+    .flatMap((role) => role.Properties.PolicyDocument.Statement)
+    .filter((rule) => JSON.stringify(rule.Action).includes("scheduler:CreateSchedule"));
+  assert.equal(grants.length, 1);
+  assert.equal(grants[0].Resource.length, 2);
+  const schedules = JSON.stringify(grants[0].Resource);
+  assert.ok(schedules.includes("default/qtxl-" + runtime.pod + "-rt-archive-purge"));
+  assert.ok(!schedules.includes("*"));
   const jobs = resources.ApplyMigrations.Properties.Definitions.map(
     (job: { Name: string }) => job.Name,
   );

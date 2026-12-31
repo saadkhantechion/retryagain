@@ -44,6 +44,7 @@ export type Attempt = {
   httpStatus?: number;
 };
 export type Detail = {
+  purgedAt?: string;
   transaction: Summary;
   history: Attempt[];
   transactionPayload?: string;

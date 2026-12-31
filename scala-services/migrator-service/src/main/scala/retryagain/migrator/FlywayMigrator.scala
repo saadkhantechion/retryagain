@@ -6,7 +6,7 @@ import javax.sql.DataSource
 trait FlywayMigrator extends DatabaseMigrator:
   lazy val source: DataSource
   def migrate(): Unit =
-    Flyway
+    val flyway = Flyway
       .configure()
       .dataSource(source)
       .defaultSchema("retryagain")
@@ -14,5 +14,6 @@ trait FlywayMigrator extends DatabaseMigrator:
       .locations("classpath:db/migration")
       .cleanDisabled(true)
       .load()
-      .migrate()
+    PreReleasePurgeUpgrade(source, flyway)
+    flyway.migrate()
     ()

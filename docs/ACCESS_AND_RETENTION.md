@@ -48,7 +48,7 @@ This is logical redaction in PostgreSQL. Configure retention of backups, WAL, Ka
 
 ## Archive jobs
 
-Open **Archives** using an operator token with retryagain.manage. The default standalone worker polls PostgreSQL for queued work and recurring schedules. With EventBridge enabled, management reads and writes the configured Scheduler schedule and invokes Lambda asynchronously for manual requests. Both modes keep run history in PostgreSQL.
+Open **Archives & purge** using an operator token with retryagain.manage. The default standalone worker polls PostgreSQL for queued work and recurring schedules. With EventBridge enabled, management reads and writes the configured Scheduler schedule and invokes Lambda asynchronously for manual requests. Both modes keep run history in PostgreSQL.
 
 ### What moves
 
@@ -58,7 +58,7 @@ For each eligible transaction, archive_entries records the run and retry identit
 
 Transactions, retry_management, the audit log, payloads and callback snapshots stay in place. The usual recovery detail joins live and archived attempts, so customers do not need to restore an archive to read delivery history. Existing metrics also read both sets. Archiving does not reopen successful transactions, clear sensitive data, move files to object storage or guarantee any reduction in database size. The [payload retention sweep](#resolved-payload-retention) remains independent.
 
-Archive entries, archived history and run records persist until the database is retired. No automatic purge is configured. Include these tables in database backups. If archive tables are lost, restore a consistent database backup into a separate database and verify it before switching applications. Never reinsert archived publications into an active queue to read history.
+Archived delivery history remains available until a confirmed or scheduled purge. Automatic purge starts disabled. Archive markers and operational run history remain after purge. Include these tables in database backups. If archive tables are lost, restore a consistent database backup into a separate database and verify it before switching applications. Never reinsert archived publications into an active queue to read history.
 
 ### Management API
 
@@ -83,6 +83,24 @@ Deploy the [archive Lambda](../scala-services/archive-service/README.md) and con
 Management uses the AWS SDK to read, create, update and delete the named schedule, pass its execution role and invoke the archive function. The scheduler role invokes that same function. The API manages hourly rate expressions and supplies the selected age plus the scheduled timestamp in the target input. Scheduler controls the first dispatch and can fire immediately. Manual requests commit a run with the operator and cutoff before invoking the function with its run ID. HTTP 202 acknowledges dispatch. Check the run history for completion. A rejected dispatch marks a still-queued run failed.
 
 
+### Schedule ownership and cutover
+
+The operator owns the archive interval, age, paused state and independent purge policy through management. CDK deploys the function, IAM roles and management configuration. It does not create or replace the two operator schedules. In AWS the archive name is `qtxl-${POD_NAME}-rt-archive` in group `default`. The weekly purge adds `-purge`. Neither runs automatically on a fresh AWS installation. The 30-day and 24-hour console values are suggestions until saved. Leave purging off unless separately approved.
+
+#### Move from PostgreSQL polling to EventBridge
+
+1. Arrange a maintenance window. Stop operator edits and manual submissions. Record the current management responses for `GET /management/archives` and `GET /management/archives/purge`, including any absent schedule, age, interval, paused state, next occurrence, retention and automation setting. Back up the database. The following steps assume both runtimes use the same database and compatible schema.
+2. In standalone management pause an existing archive schedule and disable automatic purge without changing retention. Let the worker finish queued and running jobs. Check the history for failures. Stop all polling replicas and disable their restart mechanism before switching management to EventBridge. Never let both dispatchers operate on the same database.
+3. Deploy the runtime, verify Flyway, private connectivity and the Lambda image. Check the two destination schedule names. Resolve any existing schedule with its owner before editing. The PostgreSQL schedule remains paused. Management does not copy its due time to AWS.
+4. If no source schedule existed, leave it absent. For a previously enabled schedule, preview the recorded age and create it with the recorded interval at the approved start time. Creation can dispatch immediately. **For a paused source, do not create an enabled schedule and then pause it.** Provision it through Scheduler in state `DISABLED`, flexible window off, using the deployed group, name, function ARN and Scheduler execution role from the management task settings. Use `rate(1 hour)` or `rate(N hours)` and target input `{"source":"aws.scheduler","time":"<aws.scheduler.scheduled-time>","ageDays":30}` with the recorded age. Verify the paused settings through management.
+5. Recheck retention and preview counts before restoring any previously authorized weekly purge. Enabling restarts the weekly interval. Confirm exactly one dispatcher and reconcile the first scheduled run with Lambda logs and run history. For routine runtime updates compare schedule state, expression, target and modification time before and after rollout.
+
+#### Roll back to the standalone worker
+
+1. Freeze submissions. While AWS management is still available, record the latest settings, pause the archive schedule and disable weekly purge. Verify both AWS schedules are disabled or absent. Wait for already accepted work and retries to drain, including Lambda asynchronous deliveries. Pausing cannot withdraw an accepted event. Resolve unfinished jobs against their original run IDs before switching.
+2. Keep the polling worker stopped. Deploy a schema-compatible management version with `ARCHIVE_EVENTBRIDGE=false`. Verify the saved PostgreSQL schedule is paused. Restore age and interval through management, then explicitly pause any newly created schedule while the worker is stopped. If the intended schedule is absent, remove any stale PostgreSQL schedule. Save the intended retention with automatic purge off.
+3. Start one standalone worker after confirming AWS dispatch has stopped. Resume only the schedules that should run. A past due time can trigger one immediate catch-up. Recheck cutoff, counts and history. Keep the AWS schedules disabled until the rollback has been accepted. A runtime rollback does not undo migrations, restore a deleted delivery history or reverse completed batches.
+
 ### Execution and recovery
 
 Start the `archive` container alongside management. It uses the application database credentials and needs no Kafka connection. The worker processes up to `ARCHIVE_BATCH_SIZE` records per poll (default 100, range 1–1000) and waits `ARCHIVE_POLL_INTERVAL` between polls (default 10 seconds). Closing the browser does not interrupt a run. If the worker is stopped, manual jobs stay queued and due schedules wait until it starts.
@@ -92,3 +110,27 @@ For a development deployment from `scala-services/`, build with `sbt --server ar
 A process interruption rolls back the open transaction. The next worker resumes using the stored cutoff and previously committed entries. A detected batch error rolls back to a savepoint, records FAILED with a sanitized message and preserves earlier counts. Resolve the underlying problem and run the archive again. Already committed entries are skipped. Recurring schedules remain enabled. No worker is started by the in-memory HTTP test registry.
 
 The pre-release schema is in V001. Start with a fresh development database for this revision. Preserve existing data before replacing a volume. The MS15 candidate predates the archive schema.
+
+## Level 1 purge
+
+The **Archives & purge** page applies one policy across the installation. It defaults to 180 full days since each transaction was actually archived. Time spent waiting to be archived does not count. Only resolved successes with no live attempts or outbox rows qualify. The worker deletes archived attempts first and archived publications second, then records the purge time and run ID on the archive entry in the same transaction. It keeps the transaction, resolved retry state, audit history and archive marker. The separate payload retention sweep is unchanged.
+
+### Manual execution
+
+Save retention before previewing. Choose **Preview purge**, check the cutoff and counts, type `PURGE` and select **Purge now**. The preview expires after ten minutes. Changing the policy, actor or counts invalidates it. Manual purging is available with automatic purging off. Permanent deletion removes delivery history from recovery details, attempt-based metrics and CSV reports. Reports do not maintain lifetime aggregates. Existing backups follow their own retention settings.
+
+| Method | Path under /management/archives | Purpose |
+| --- | --- | --- |
+| GET | /purge | Read retention, automatic state and scheduler backend |
+| PUT | /purge | Save `{"retentionDays":180,"enabled":false}` with retention from 1 to 36500 days |
+| GET | /purge/preview | Return eligible transaction, attempt and publication counts and a confirmation token |
+| POST | /purge/runs | Submit the returned token and `"confirmation":"PURGE"` for a manual run |
+| GET | (no suffix) | Recent archive and purge runs. The operation identifies what the transaction and delivery counts represent |
+
+### Weekly execution
+
+Enabling creates or resumes the separate weekly schedule. The first occurrence is seven days later. EventBridge uses the archive Lambda and the configured archive schedule name with `-purge` appended. Compose uses the worker's PostgreSQL polling loop. Pausing prevents new scheduled jobs. Already accepted work can finish. If a remote update fails, check the policy and reapply the desired settings. The database gate is disabled before Scheduler updates.
+
+One archive or purge job may be active. Each batch commits independently with a fixed cutoff. If a manual Lambda run reaches the invocation batch budget or is interrupted, invoke the same archive function again with `{"source":"management","runId":"<existing manual run UUID>"}` to continue that specific run. Scheduled purges resume on the next scheduled invocation. A rolled-back batch is recorded as failed. Investigate the error before creating another preview. Purge does not immediately shrink PostgreSQL files.
+
+The standalone migrator recognizes the exact preceding pre-release V001 checksum and applies only the appended purge extension transactionally before Flyway reconciles the checksum. Other mismatches must be investigated. Remove this pre-release bridge at release freeze. Run `./build.sh --purge` from `scala-services/` on a trusted Docker host for the PostgreSQL and Floci scenarios.

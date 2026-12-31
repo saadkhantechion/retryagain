@@ -63,12 +63,24 @@ trait ManagementRegistryDefault extends ManagementRegistry with retryagain.commo
   lazy val archiveSettings: com.typesafe.config.Config =
     com.typesafe.config.ConfigFactory.load().getConfig("retryagain.management.archive")
 
+  private lazy val eventBridge = Option.when(archiveSettings.getBoolean("eventbridge")) {
+    new retryagain.management.archive.ArchiveEventBridgeDefault:
+      override lazy val settings = self.archiveSettings
+  }
+
   override lazy val archiveService: ArchiveService = new ArchiveServiceDefault:
     override lazy val repository = self.archiveRepository
-    override lazy val remote = Option.when(self.archiveSettings.getBoolean("eventbridge")) {
-      new retryagain.management.archive.ArchiveEventBridgeDefault:
-        override lazy val settings = self.archiveSettings
-    }
+    override lazy val remote = self.eventBridge
+
+  override lazy val purgeRepository = new retryagain.common.purge.PurgeRepositoryDefault:
+    override lazy val database = self.database
+    override lazy val eventBridge = self.eventBridge.isDefined
+
+  override lazy val purgeService = new retryagain.common.purge.PurgeServiceDefault:
+    override lazy val repository = self.purgeRepository
+    def schedule(days: Int, enabled: Boolean): IO[Unit] =
+      self.eventBridge.fold(IO.unit)(_.configurePurge(days, enabled))
+    def dispatch(id: java.util.UUID): IO[Unit] = self.eventBridge.fold(IO.unit)(_.invoke(id))
 
   override lazy val callbackRepository: CallbackRepository = new CallbackRepositoryDefault:
     override lazy val database = self.database
@@ -132,6 +144,10 @@ trait ManagementRegistryDefault extends ManagementRegistry with retryagain.commo
         override lazy val service = self.archiveService
         override lazy val subject = actor
       archives <- SimpleRestJsonBuilder.routes(archiveApi).resource
+      purgeApi = new PurgeApiDefault:
+        override lazy val service = self.purgeService
+        override lazy val subject = currentActor
+      purge <- SimpleRestJsonBuilder.routes(purgeApi).resource
       clientsApi = new ApiClientsDefault:
         override lazy val service = self.apiClientService
         override lazy val subject = actor
@@ -149,7 +165,7 @@ trait ManagementRegistryDefault extends ManagementRegistry with retryagain.commo
       val admin         = ManagementVersion(clients).orNotFound
       val authenticated = access
       val api = ManagementVersion(
-        directory <+> callbacks <+> policies <+> schedulers <+> control <+> recovery <+> archives <+> alerts
+        directory <+> callbacks <+> policies <+> schedulers <+> control <+> recovery <+> archives <+> purge <+> alerts
       ).orNotFound
       authenticated.login("/management/login") <+> HttpRoutes.of[IO] { case request =>
         authenticated.authorize(request, "retryagain.manage") { grant =>

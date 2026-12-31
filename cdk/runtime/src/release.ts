@@ -137,21 +137,32 @@ export function verifyRuntime(c: Runtime, target: string) {
   )
     throw Error("Missing deployed service outputs");
   if (services.length) {
-    const status = JSON.parse(
-      aws(
-        c,
-        "ecs",
-        "describe-services",
-        "--cluster",
-        values.ClusterName,
-        "--services",
-        ...services,
-        "--query",
-        "services[].{name:serviceName,desired:desiredCount,running:runningCount,rollout:deployments[0].rolloutState}",
-        "--output",
-        "json",
-      ),
-    );
+    // CloudFormation can finish while ECS is still draining the previous tasks.
+    const readStatus = () =>
+      JSON.parse(
+        aws(
+          c,
+          "ecs",
+          "describe-services",
+          "--cluster",
+          values.ClusterName,
+          "--services",
+          ...services,
+          "--query",
+          "services[].{name:serviceName,desired:desiredCount,running:runningCount,rollout:deployments[0].rolloutState}",
+          "--output",
+          "json",
+        ),
+      );
+    let status = readStatus();
+    const deadline = Date.now() + 300_000;
+    while (
+      status.some((s: { rollout: string }) => s.rollout === "IN_PROGRESS") &&
+      Date.now() < deadline
+    ) {
+      Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 10_000);
+      status = readStatus();
+    }
     if (status.length !== services.length) throw Error("Missing ECS service");
     for (const s of status) {
       if (s.desired < 1 || s.running !== s.desired || s.rollout !== "COMPLETED")

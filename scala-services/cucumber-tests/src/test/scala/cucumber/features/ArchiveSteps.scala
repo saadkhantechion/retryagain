@@ -81,3 +81,76 @@ class ArchiveSteps extends ScalaDsl with EN:
     }.unsafeRunSync()
     assert(runs.toSet == Set(("FAILED", 1L, 1L), ("COMPLETED", 1L, 1L)), s"Unexpected archive ownership: $runs")
   }
+
+  Then("the failed purge left its archive marker unchanged") {
+    val failed = PostgresUtils.database.localTx { implicit session =>
+      sql"drop trigger reject_purge on archived_outbox".execute.apply()
+      sql"drop function reject_purge_test()".execute.apply()
+      sql"""select j.status='FAILED' and e.purged_at is null and e.purge_run_id is null
+            from archive_runs j cross join archive_entries e where j.operation='PURGE'""".map(_.boolean(1)).single.apply()
+    }.unsafeRunSync()
+    assert(failed.contains(true))
+  }
+
+  Then("the resumed purge leaves its counters unchanged") {
+    val resumed = PostgresUtils.database.readOnly { implicit session =>
+      sql"""select status='COMPLETED' and archived=1 and cutoff=requested_at-interval '180 days'
+           from archive_runs where operation='PURGE'""".map(_.boolean(1)).single.apply()
+    }.unsafeRunSync()
+    assert(resumed.contains(true))
+  }
+
+  Then("a zero-attempt archive has a completed purge marker") {
+    val marked = PostgresUtils.database.readOnly { implicit session =>
+      sql"""select e.purged_at is not null and p.status='COMPLETED' and p.attempts=0 and p.publications=0
+            from archive_entries e join archive_runs p on p.id=e.purge_run_id""".map(_.boolean(1)).single.apply()
+    }.unsafeRunSync()
+    assert(marked.contains(true))
+  }
+
+  Given("the operator cleared the confirmation text") {
+    val req = cucumber.state.ScenarioState.current.management.request
+    req.payload = req.payload.replace("\"PURGE\"", "\"\"")
+  }
+
+  Given("the weekly purge is enabled for EventBridge") {
+    PostgresUtils.executeInsert("UPDATE purge_policy SET enabled=true,next_run=null;")
+  }
+
+  private val occurrence = java.util.UUID.fromString("6a897bc5-156d-4406-b4aa-5a04239f739e")
+
+  private def scheduledPurge: IO[Unit] =
+    val repository = new ArchiveBatchRepositoryDefault:
+      override lazy val database = PostgresUtils.database
+    repository.purge(occurrence, 180, 10, 2)
+
+  When("two workers receive the same purge occurrence concurrently") {
+    IO.both(scheduledPurge, scheduledPurge).void.unsafeRunSync()
+  }
+
+  When("the scheduled purge occurrence arrives") {
+    scheduledPurge.unsafeRunSync()
+  }
+
+  Then("exactly one scheduled purge was recorded") {
+    val runs = PostgresUtils.database.readOnly { implicit session =>
+      sql"""select id,origin,status from archive_runs where operation='PURGE'"""
+        .map(r => (r.string(1),r.string(2),r.string(3))).list.apply()
+    }.unsafeRunSync()
+    assert(runs == List((occurrence.toString, "SCHEDULED", "COMPLETED")))
+  }
+
+  Then("the original archive is still the only active job") {
+    val runs = PostgresUtils.database.readOnly { implicit session =>
+      sql"select operation,status from archive_runs".map(r => (r.string(1),r.string(2))).list.apply()
+    }.unsafeRunSync()
+    assert(runs == List(("ARCHIVE", "RUNNING")))
+  }
+
+  Then("the subsequent archive completed without moving any history") {
+    val empty = PostgresUtils.database.readOnly { implicit session =>
+      sql"""select count(*) from archive_runs where operation='ARCHIVE' and status='COMPLETED'
+            and archived=0 and attempts=0 and publications=0""".map(_.int(1)).single.apply()
+    }.unsafeRunSync()
+    assert(empty.contains(1))
+  }

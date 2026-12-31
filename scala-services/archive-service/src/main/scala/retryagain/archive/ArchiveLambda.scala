@@ -25,6 +25,9 @@ final class ArchiveLambda:
         case ArchiveInvocation("aws.scheduler", Some(at), age, None) =>
           val id = UUID.nameUUIDFromBytes(s"archive:${Instant.parse(at)}".getBytes(UTF_8))
           jobs.scheduled(id, age.getOrElse(config.getInt("lambda.age-days")), limit, batches)
+        case ArchiveInvocation("purge.scheduler", Some(at), Some(days), None) =>
+          val id = UUID.nameUUIDFromBytes(s"purge:${Instant.parse(at)}".getBytes(UTF_8))
+          jobs.purge(id, days, limit, batches)
         case ArchiveInvocation("management", None, None, Some(id)) =>
           jobs.manual(id, limit, batches)
         case _ => cats.effect.IO.raiseError(new IllegalArgumentException("Invalid archive invocation"))

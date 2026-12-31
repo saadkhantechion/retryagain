@@ -42,7 +42,8 @@ trait RecoveryRepositoryDefault extends RecoveryRepository:
         else sqls"null::text"
       val rows =
         sql"""select $projection,$payload as payload,t.payload_is_json,a.execution_id,a.attempt_number,a.callback_type,a.outcome,
-          a.started_at,a.completed_at,a.http_status from $tables
+          a.started_at,a.completed_at,a.http_status,e.purged_at from $tables
+          left join archive_entries e on e.retry_management_id=r.retry_management_id
           left join (select * from retry_attempts union all select * from archived_attempts) a on a.retry_management_id=r.retry_management_id
           where t.service=${scope.service} and t.grp=${scope.group} and t.id=cast(${id.toString} as uuid)
           window w as (order by a.started_at,a.execution_id)
@@ -59,12 +60,12 @@ trait RecoveryRepositoryDefault extends RecoveryRepository:
                 row.intOpt("http_status")
               )
             }
-            (summary(row), attempt, row.stringOpt("payload"), row.boolean("payload_is_json"))
+            (summary(row), attempt, row.stringOpt("payload"), row.boolean("payload_is_json"), row.timestampOpt("purged_at").map(t => Timestamp.fromInstant(t.toInstant)))
           }
           .list
           .apply()
-      rows.headOption.map { case (transaction, _, original, isJson) =>
-        RecoveryDetail(transaction, rows.flatMap(_._2), original, original.map(_ => isJson))
+      rows.headOption.map { case (transaction, _, original, isJson, purgedAt) =>
+        RecoveryDetail(transaction, rows.flatMap(_._2), purgedAt, original, original.map(_ => isJson))
       }
   }
 

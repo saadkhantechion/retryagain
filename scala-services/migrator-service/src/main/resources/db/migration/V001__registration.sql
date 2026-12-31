@@ -394,3 +394,22 @@ CREATE TABLE alert_events (
 CREATE INDEX alert_delivery ON alert_events(available_at,event_id) WHERE status IN ('PENDING','SENDING');
 CREATE INDEX alert_history ON alert_events(created_at DESC,event_id);
 CREATE INDEX alert_rule_events ON alert_events(rule_id, destination_id,created_at);
+
+-- Level 1 purge extension
+ALTER TABLE archive_runs ADD COLUMN operation text NOT NULL DEFAULT 'ARCHIVE'
+  CHECK (operation IN ('ARCHIVE','PURGE')),
+  ADD COLUMN retention_days integer CHECK (retention_days BETWEEN 1 AND 36500),
+  ADD CONSTRAINT purge_retention CHECK (operation <> 'PURGE' OR retention_days IS NOT NULL);
+ALTER TABLE archive_entries ADD COLUMN purged_at timestamptz,
+  ADD COLUMN purge_run_id uuid REFERENCES archive_runs(id),
+  ADD CONSTRAINT purge_marker CHECK ((purged_at IS NULL) = (purge_run_id IS NULL));
+CREATE INDEX archive_purge_candidates ON archive_entries(archived_at,retry_management_id) WHERE purged_at IS NULL;
+CREATE TABLE purge_policy (
+  singleton boolean PRIMARY KEY DEFAULT true CHECK (singleton),
+  retention_days integer NOT NULL DEFAULT 180 CHECK (retention_days BETWEEN 1 AND 36500),
+  enabled boolean NOT NULL DEFAULT false,
+  revision uuid NOT NULL DEFAULT gen_random_uuid(),
+  actor text NOT NULL DEFAULT 'installation',
+  next_run timestamptz
+);
+INSERT INTO purge_policy DEFAULT VALUES;

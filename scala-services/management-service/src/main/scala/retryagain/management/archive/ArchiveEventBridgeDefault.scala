@@ -99,3 +99,28 @@ trait ArchiveEventBridgeDefault extends ArchiveEventBridge:
         require(result.statusCode() == 202, "Archive invocation rejected")
       }
     }
+
+  override def configurePurge(days: Int, enabled: Boolean): IO[Unit] = scheduler { client =>
+    val purgeName = settings.getString("schedule") + "-purge"
+    val state = if enabled then ScheduleState.ENABLED else ScheduleState.DISABLED
+    val event = ArchiveInvocation("purge.scheduler", Some("<aws.scheduler.scheduled-time>"), Some(days))
+    val payload = Json.writeBlob(event).toUTF8String
+    val previous =
+      try Some(client.getSchedule(GetScheduleRequest.builder().name(purgeName).groupName(group).build()))
+      catch case _: ResourceNotFoundException => None
+    val start = java.time.Instant.now().plusSeconds(7 * 86400)
+    previous match
+      case Some(s) =>
+        require(s.target().arn() == function && s.target().roleArn() == settings.getString("role"))
+        val request = update(s).name(purgeName).state(state).scheduleExpression("rate(7 days)")
+          .target(s.target().toBuilder.input(payload).build())
+        if enabled && s.state() == ScheduleState.DISABLED then request.startDate(start)
+        client.updateSchedule(request.build())
+      case None if enabled =>
+        val target = Target.builder().arn(function).roleArn(settings.getString("role")).input(payload).build()
+        client.createSchedule(CreateScheduleRequest.builder().name(purgeName).groupName(group)
+          .scheduleExpression("rate(7 days)").state(state).startDate(start).target(target)
+          .flexibleTimeWindow(FlexibleTimeWindow.builder().mode(FlexibleTimeWindowMode.OFF).build()).build())
+      case None => ()
+    ()
+  }
